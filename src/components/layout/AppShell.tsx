@@ -368,11 +368,11 @@ export const AppShell: React.FC = () => {
                     onClick={() => {
                       resetDemoData();
                       setProfileOpen(false);
-                      showToast('Demo data restored to defaults', { type: 'info' });
+                      showToast('All store data cleared', { type: 'info' });
                     }}
                     className="w-full flex items-center gap-2 rounded-lg px-3 py-2 text-amber-600 dark:text-amber-400 hover:bg-surface-secondary"
                   >
-                    <RotateCcw className="h-3.5 w-3.5" /> Reset Demo Data
+                    <RotateCcw className="h-3.5 w-3.5" /> Clear Store Data
                   </button>
                 </div>
               )}

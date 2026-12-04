@@ -202,7 +202,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ open, onClose })
             <div className="py-10 text-center">
               <p className="text-sm font-medium text-ink-primary">No results found for "{query}"</p>
               <p className="text-xs text-ink-secondary mt-1">
-                Try searching for Parle-G, Amul, ORD-1048, or a customer name.
+                Try searching by product name, SKU, order #, invoice #, or customer name.
               </p>
             </div>
           )}

@@ -135,7 +135,7 @@ export const PublicLayout: React.FC<{ children: React.ReactNode }> = ({ children
               <p className="text-xs text-ink-secondary leading-relaxed max-w-xs">
                 AI-powered business operating system built for Indian kirana stores, local retailers, and growing merchants.
               </p>
-              <p className="text-[11px] font-medium text-brand">Interactive UI Prototype • Demo Data</p>
+              <p className="text-[11px] font-medium text-brand">AI-Powered Business Operating System</p>
             </div>
 
             <div>
@@ -144,7 +144,7 @@ export const PublicLayout: React.FC<{ children: React.ReactNode }> = ({ children
                 <li><Link to="/features" className="hover:text-brand">Features</Link></li>
                 <li><Link to="/how-it-works" className="hover:text-brand">How It Works</Link></li>
                 <li><Link to="/pricing" className="hover:text-brand">Pricing</Link></li>
-                <li><Link to="/app" className="hover:text-brand">Live Demo Dashboard</Link></li>
+                <li><Link to="/app" className="hover:text-brand">Open Dashboard</Link></li>
               </ul>
             </div>
 

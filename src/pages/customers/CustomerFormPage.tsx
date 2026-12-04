@@ -56,7 +56,7 @@ export const CustomerFormPage: React.FC = () => {
       />
       <Card padding="lg">
         <form onSubmit={handleSubmit} className="space-y-4">
-          <Input label="Full Name" required value={name} onChange={(e) => setName(e.target.value)} placeholder="Ramesh Verma" />
+          <Input label="Full Name" required value={name} onChange={(e) => setName(e.target.value)} placeholder="Customer Full Name" />
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <Input label="Phone Number" required value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+91 98104 33210" />
             <Input label="Email Address" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="customer@gmail.com" />

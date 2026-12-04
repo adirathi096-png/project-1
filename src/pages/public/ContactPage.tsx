@@ -89,7 +89,7 @@ export const ContactPage: React.FC = () => {
                       <Input
                         label="Full Name"
                         required
-                        placeholder="Rajesh Sharma"
+                        placeholder="Your Full Name"
                         value={name}
                         onChange={(e) => setName(e.target.value)}
                       />
@@ -97,14 +97,14 @@ export const ContactPage: React.FC = () => {
                         label="Email Address"
                         type="email"
                         required
-                        placeholder="rajesh@sharmakirana.in"
+                        placeholder="owner@yourstore.in"
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
                       />
                     </div>
                     <Input
                       label="Shop / Business Name"
-                      placeholder="Sharma Kirana & General Store"
+                      placeholder="Your Store Name"
                       value={shopName}
                       onChange={(e) => setShopName(e.target.value)}
                     />

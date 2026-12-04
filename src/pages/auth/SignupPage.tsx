@@ -70,14 +70,14 @@ export const SignupPage: React.FC = () => {
         <Input
           label="Full Name"
           required
-          placeholder="Rajesh Sharma"
+          placeholder="Your Full Name"
           value={fullName}
           onChange={(e) => setFullName(e.target.value)}
         />
         <Input
           label="Shop / Business Name"
           required
-          placeholder="Sharma Kirana & General Store"
+          placeholder="Your Store Name"
           value={shopName}
           onChange={(e) => setShopName(e.target.value)}
         />
@@ -85,7 +85,7 @@ export const SignupPage: React.FC = () => {
           label="Email Address"
           type="email"
           required
-          placeholder="rajesh@sharmakirana.in"
+          placeholder="owner@yourstore.in"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
         />

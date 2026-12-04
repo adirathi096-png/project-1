@@ -88,21 +88,42 @@ export const InventoryPage: React.FC = () => {
     showToast('Inventory exported to CSV', { type: 'success' });
   };
 
-  const handleSimulateCSVImport = () => {
-    addProduct({
-      name: 'Kissan Fresh Tomato Ketchup (500g)',
-      sku: `SKU-KK-${Math.floor(100 + Math.random() * 900)}`,
-      barcode: '8901030712005',
-      description: 'Imported via bulk CSV sample.',
-      category: 'Instant Food',
-      unit: 'bottle',
-      purchasePrice: 92,
-      sellingPrice: 115,
-      stock: 22,
-      minStock: 10,
-    });
-    setImportOpen(false);
-    showToast('Simulated CSV import complete (1 sample SKU added)', { type: 'success' });
+  const handleCSVUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const text = String(reader.result || '');
+      const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+      if (lines.length < 2) {
+        showToast('CSV must include a header row and at least one product row', { type: 'error' });
+        return;
+      }
+      let added = 0;
+      for (const line of lines.slice(1)) {
+        const cols = line.split(',').map((c) => c.trim().replace(/^"|"$/g, ''));
+        const [name, sku, category, purchasePrice, sellingPrice, stock] = cols;
+        if (!name || !sellingPrice || Number(sellingPrice) <= 0) continue;
+        addProduct({
+          name,
+          sku: sku || `SKU-${Math.floor(1000 + Math.random() * 9000)}`,
+          barcode: '',
+          description: '',
+          category: category || categories[0]?.name || 'Biscuits & Snacks',
+          unit: 'unit',
+          purchasePrice: Math.max(0, Number(purchasePrice) || 0),
+          sellingPrice: Number(sellingPrice),
+          stock: Math.max(0, Number(stock) || 0),
+          minStock: 10,
+        });
+        added += 1;
+      }
+      setImportOpen(false);
+      showToast(added > 0 ? `Imported ${added} product(s) from CSV` : 'No valid product rows found in CSV', {
+        type: added > 0 ? 'success' : 'error',
+      });
+    };
+    reader.readAsText(file);
   };
 
   return (
@@ -417,17 +438,17 @@ export const InventoryPage: React.FC = () => {
         )}
       </Modal>
 
-      {/* Import CSV Simulation Modal */}
-      <Modal open={importOpen} onClose={() => setImportOpen(false)} title="Import Products via CSV (Demo)">
+      {/* Import CSV Modal */}
+      <Modal open={importOpen} onClose={() => setImportOpen(false)} title="Import Products via CSV">
         <div className="space-y-4">
-          <div className="rounded-xl border border-dashed border-line bg-surface-secondary/50 p-6 text-center space-y-2">
+          <label className="block rounded-xl border border-dashed border-line bg-surface-secondary/50 p-6 text-center space-y-2 cursor-pointer hover:border-brand/50">
             <Upload className="h-8 w-8 text-brand mx-auto" />
-            <p className="text-sm font-medium text-ink-primary">Drop your Kirana SKU CSV file here</p>
-            <p className="text-xs text-ink-secondary">Columns supported: Name, SKU, Category, PurchasePrice, SellingPrice, Stock</p>
-          </div>
+            <p className="text-sm font-medium text-ink-primary">Click to upload your CSV file</p>
+            <p className="text-xs text-ink-secondary">Columns: Name, SKU, Category, PurchasePrice, SellingPrice, Stock</p>
+            <input type="file" accept=".csv,text/csv" className="hidden" onChange={handleCSVUpload} />
+          </label>
           <div className="flex justify-end gap-2">
-            <Button variant="outline" onClick={() => setImportOpen(false)}>Cancel</Button>
-            <Button onClick={handleSimulateCSVImport}>Run Simulated CSV Import</Button>
+            <Button variant="outline" onClick={() => setImportOpen(false)}>Close</Button>
           </div>
         </div>
       </Modal>

@@ -21,6 +21,8 @@ import {
 } from 'lucide-react';
 import { PublicLayout } from '@/components/layout/PublicLayout';
 import { Badge, Button, Card } from '@/components/ui/Primitives';
+import { useDukaan } from '@/context/DukaanContext';
+import { formatINR } from '@/utils/format';
 
 const FAQS = [
   {
@@ -36,23 +38,34 @@ const FAQS = [
     a: 'Yes! Every customer profile tracks purchase history and pending Udhaar balance, and you can generate print-ready GST invoices in seconds.',
   },
   {
-    q: 'Is this a live backend or an interactive frontend prototype?',
-    a: 'This is a complete interactive frontend prototype running on consistent Indian retail sample data (Sharma Kirana Store) stored locally in your browser.',
+    q: 'Where is my store data stored?',
+    a: 'Your products, sales, customers, invoices, and expenses are stored locally in your browser. Nothing is pre-filled with fake bot data—you control everything you enter, and you can optionally connect a backend AI proxy in Settings.',
   },
 ];
 
 export const LandingPage: React.FC = () => {
   const navigate = useNavigate();
+  const { kpis, products, shop, analytics } = useDukaan();
   const [openFaq, setOpenFaq] = useState<number | null>(0);
-  const [heroPrompt, setHeroPrompt] = useState('Aaj kitni sale hui?');
+  const [heroPrompt, setHeroPrompt] = useState('Aaj meri total sale kitni hui?');
+
+  const atRisk = analytics.stockPredictions.filter((p) => p.riskLevel === 'high' || p.riskLevel === 'medium');
 
   const heroResponses: Record<string, string> = {
-    'Aaj kitni sale hui?':
-      'Aaj aapki total sales ₹2,892 rahi hain (4 bills), aur mahine ka revenue ₹45,000 par hai. Parle-G aur Amul Milk top sellers hain.',
+    'Aaj meri total sale kitni hui?':
+      kpis.totalOrders > 0
+        ? `Aapki total recorded revenue ${formatINR(kpis.totalRevenue)} (${kpis.totalOrders} orders) aur net profit ${formatINR(kpis.netProfit)} hai.`
+        : 'Abhi koi sale record nahi hui hai. Dashboard par jakar apna pehla product add karein aur billing start karein!',
     'Low stock dikhao':
-      'Britannia Brown Bread out of stock hai (0 left), aur 4 items minimum stock se neeche hain: Amul Milk (8), Maggi 4-Pack (14), Fortune Oil (11).',
-    'Create bill for 5 Parle-G':
-      'Action Preview Ready: 5 × Parle-G Gold Biscuits @ ₹25 = ₹125. Stock available: 48 packs. [Confirm] [Cancel]',
+      atRisk.length > 0
+        ? `${atRisk.length} product(s) low stock par hain: ${atRisk.slice(0, 3).map((p) => `${p.productName} (${p.currentStock} left)`).join(', ')}.`
+        : products.length > 0
+        ? 'Saare products healthy stock levels par hain.'
+        : 'Abhi Inventory khali hai. Products add karne par low-stock alerts automatically dikhenge.',
+    'Mere profit mein kitna improvement hua?':
+      kpis.totalRevenue > 0
+        ? `Net Profit ${formatINR(kpis.netProfit)} hai (${analytics.profitIntel.profitMarginPct}% margin) after ${formatINR(kpis.totalExpenses)} expenses.`
+        : 'Sales aur expenses record karne ke baad AI aapka Gross Profit, Net Profit aur Margin % live calculate karega.',
   };
 
   return (
@@ -94,11 +107,11 @@ export const LandingPage: React.FC = () => {
               </Button>
             </div>
             <p className="text-xs text-ink-secondary">
-              Instant interactive demo • No signup required to explore • Light & Dark Mode
+              Clean workspace • Add your own store data • Light & Dark Mode
             </p>
           </div>
 
-          {/* Signature Dashboard Mockup Preview */}
+          {/* Signature Dashboard Preview */}
           <div id="product" className="mt-14 mx-auto max-w-6xl">
             <div className="rounded-2xl border border-line bg-surface-card shadow-elevated overflow-hidden">
               {/* Mock Browser Chrome */}
@@ -109,53 +122,57 @@ export const LandingPage: React.FC = () => {
                   <span className="h-2.5 w-2.5 rounded-full bg-emerald-500/80" />
                 </div>
                 <div className="rounded-md border border-line bg-surface-main px-3 py-1 text-[11px] text-ink-secondary">
-                  app.dukaanos.ai/dashboard • Demo Preview
+                  {shop.shopName} • Live Workspace
                 </div>
                 <Link to="/app" className="text-xs font-semibold text-brand hover:underline">
                   Open Live App →
                 </Link>
               </div>
 
-              {/* Mock Workspace Interior */}
+              {/* Workspace Interior */}
               <div className="grid grid-cols-1 lg:grid-cols-12 bg-surface-secondary/50 p-4 sm:p-6 gap-4">
                 {/* Mini KPI Column */}
                 <div className="lg:col-span-4 space-y-3">
                   <div className="rounded-xl border border-line bg-surface-card p-4">
                     <div className="flex items-center justify-between">
-                      <span className="text-xs text-ink-secondary">Monthly Revenue</span>
-                      <Badge variant="success">+14.2%</Badge>
+                      <span className="text-xs text-ink-secondary">Total Revenue</span>
+                      <Badge variant="success">{kpis.totalOrders > 0 ? 'Live' : 'Ready'}</Badge>
                     </div>
-                    <p className="text-2xl font-bold text-ink-primary mt-1">₹45,000</p>
-                    <p className="text-[11px] text-ink-secondary mt-0.5">vs ₹39,400 previous period</p>
+                    <p className="text-2xl font-bold text-ink-primary mt-1">{formatINR(kpis.totalRevenue)}</p>
+                    <p className="text-[11px] text-ink-secondary mt-0.5">Calculated from your recorded sales</p>
                   </div>
 
                   <div className="grid grid-cols-2 gap-3">
                     <div className="rounded-xl border border-line bg-surface-card p-3.5">
                       <span className="text-xs text-ink-secondary">Orders</span>
-                      <p className="text-lg font-bold text-ink-primary mt-0.5">120</p>
-                      <span className="text-[11px] text-emerald-600 dark:text-emerald-400">+9%</span>
+                      <p className="text-lg font-bold text-ink-primary mt-0.5">{kpis.totalOrders}</p>
+                      <span className="text-[11px] text-ink-secondary">{products.length} SKUs</span>
                     </div>
                     <div className="rounded-xl border border-line bg-surface-card p-3.5">
                       <span className="text-xs text-ink-secondary">Net Profit</span>
-                      <p className="text-lg font-bold text-brand mt-0.5">₹12,000</p>
-                      <span className="text-[11px] text-emerald-600 dark:text-emerald-400">26.7% margin</span>
+                      <p className="text-lg font-bold text-brand mt-0.5">{formatINR(kpis.netProfit)}</p>
+                      <span className="text-[11px] text-emerald-600 dark:text-emerald-400">
+                        {analytics.profitIntel.profitMarginPct}% margin
+                      </span>
                     </div>
                   </div>
 
                   <div className="rounded-xl border border-line bg-surface-card p-3.5 space-y-2">
                     <div className="flex items-center justify-between text-xs">
                       <span className="font-semibold text-ink-primary">Low Stock Alerts</span>
-                      <span className="text-amber-600 font-medium">5 items</span>
+                      <span className="text-amber-600 font-medium">{atRisk.length} item(s)</span>
                     </div>
                     <div className="space-y-1.5 text-xs">
-                      <div className="flex justify-between text-ink-secondary">
-                        <span>Britannia Brown Bread</span>
-                        <span className="text-red-600 font-medium">0 left</span>
-                      </div>
-                      <div className="flex justify-between text-ink-secondary">
-                        <span>Amul Taaza Milk 1L</span>
-                        <span className="text-amber-600 font-medium">8 left</span>
-                      </div>
+                      {atRisk.length === 0 ? (
+                        <p className="text-ink-secondary">No stock alerts yet. Add products to monitor inventory.</p>
+                      ) : (
+                        atRisk.slice(0, 2).map((item) => (
+                          <div key={item.productId} className="flex justify-between text-ink-secondary">
+                            <span className="truncate pr-2">{item.productName}</span>
+                            <span className="text-amber-600 font-medium shrink-0">{item.currentStock} left</span>
+                          </div>
+                        ))
+                      )}
                     </div>
                   </div>
                 </div>

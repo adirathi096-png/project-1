@@ -38,7 +38,6 @@ const SUGGESTED_PROMPTS = [
   'Mere profit mein kitna improvement hua?',
   'Kaunsa product sabse zyada bik raha hai?',
   'Customers ke liye ek promotional message banao.',
-  'Create a customer bill for 5 Parle-G.',
 ];
 
 export const AICenterPanel: React.FC<AICenterPanelProps> = ({

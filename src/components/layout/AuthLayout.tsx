@@ -3,6 +3,8 @@ import { Link } from 'react-router-dom';
 import { Bot, CheckCircle2, Moon, ShieldCheck, Sun, TrendingUp } from 'lucide-react';
 import { BrandLogo } from '@/components/BrandLogo';
 import { useTheme } from '@/context/ThemeContext';
+import { useDukaan } from '@/context/DukaanContext';
+import { formatINR } from '@/utils/format';
 
 interface AuthLayoutProps {
   title: string;
@@ -12,6 +14,7 @@ interface AuthLayoutProps {
 
 export const AuthLayout: React.FC<AuthLayoutProps> = ({ title, subtitle, children }) => {
   const { resolvedTheme, toggleTheme } = useTheme();
+  const { shop, kpis } = useDukaan();
 
   return (
     <div className="min-h-screen grid grid-cols-1 lg:grid-cols-2 bg-surface-main text-ink-primary">
@@ -40,9 +43,9 @@ export const AuthLayout: React.FC<AuthLayoutProps> = ({ title, subtitle, childre
         </div>
 
         <div className="flex items-center justify-between text-xs text-ink-secondary">
-          <span>Demo Authentication UI</span>
+          <span>DukaanOS AI Workspace</span>
           <Link to="/app" className="font-medium text-brand hover:underline">
-            Skip to Demo Dashboard →
+            Open Dashboard →
           </Link>
         </div>
       </div>
@@ -66,26 +69,26 @@ export const AuthLayout: React.FC<AuthLayoutProps> = ({ title, subtitle, childre
         <div className="rounded-card border border-line bg-surface-card p-6 shadow-elevated space-y-5 my-8">
           <div className="flex items-center justify-between border-b border-line pb-4">
             <div>
-              <p className="text-xs text-ink-secondary">Sharma Kirana & General Store</p>
-              <p className="text-lg font-bold text-ink-primary">Today’s Live Snapshot (Demo)</p>
+              <p className="text-xs text-ink-secondary">{shop.shopName}</p>
+              <p className="text-lg font-bold text-ink-primary">Store Live Snapshot</p>
             </div>
             <span className="rounded-full bg-brand-light px-2.5 py-1 text-xs font-semibold text-brand">
-              +18.4% vs last week
+              {kpis.totalOrders > 0 ? 'Active' : 'Clean Slate'}
             </span>
           </div>
 
           <div className="grid grid-cols-3 gap-3">
             <div className="rounded-xl border border-line bg-surface-secondary/60 p-3">
               <p className="text-[11px] text-ink-secondary">Revenue</p>
-              <p className="text-base font-bold text-ink-primary mt-0.5">₹45,000</p>
+              <p className="text-base font-bold text-ink-primary mt-0.5">{formatINR(kpis.totalRevenue)}</p>
             </div>
             <div className="rounded-xl border border-line bg-surface-secondary/60 p-3">
               <p className="text-[11px] text-ink-secondary">Orders</p>
-              <p className="text-base font-bold text-ink-primary mt-0.5">120</p>
+              <p className="text-base font-bold text-ink-primary mt-0.5">{kpis.totalOrders}</p>
             </div>
             <div className="rounded-xl border border-line bg-surface-secondary/60 p-3">
               <p className="text-[11px] text-ink-secondary">Net Profit</p>
-              <p className="text-base font-bold text-brand mt-0.5">₹12,000</p>
+              <p className="text-base font-bold text-brand mt-0.5">{formatINR(kpis.netProfit)}</p>
             </div>
           </div>
 
@@ -95,7 +98,7 @@ export const AuthLayout: React.FC<AuthLayoutProps> = ({ title, subtitle, childre
               DukaanOS AI Assistant
             </div>
             <p className="text-xs text-ink-primary leading-relaxed">
-              “Aaj aapki total sales ₹2,892 rahi hain. Amul Taaza Milk aur Britannia Bread reorder karne ka sahi samay hai.”
+              “Add your products and daily sales to get instant Hinglish & English insights, stock-out alerts, and GST billing.”
             </p>
           </div>
         </div>
