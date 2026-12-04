@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Eye, EyeOff, UserPlus } from 'lucide-react';
+import { CheckCircle2, Eye, EyeOff, UserPlus } from 'lucide-react';
 import { AuthLayout } from '@/components/layout/AuthLayout';
 import { Button, Input } from '@/components/ui/Primitives';
 import { useDukaan } from '@/context/DukaanContext';
 import { useToast } from '@/context/ToastContext';
+import { isSupabaseConfigured, signUpWithSupabase } from '@/lib/supabaseClient';
 
 export const SignupPage: React.FC = () => {
   const navigate = useNavigate();
@@ -19,8 +20,10 @@ export const SignupPage: React.FC = () => {
   const [showPass, setShowPass] = useState(false);
   const [accepted, setAccepted] = useState(true);
   const [error, setError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [confirmationEmail, setConfirmationEmail] = useState<string | null>(null);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!fullName.trim() || !email.includes('@') || !shopName.trim()) {
       setError('Please fill in your name, valid email, and shop name.');
@@ -39,21 +42,82 @@ export const SignupPage: React.FC = () => {
       return;
     }
 
+    setError('');
     const initials = fullName
       .trim()
       .split(/\s+/)
       .map((s) => s[0]?.toUpperCase())
       .slice(0, 2)
       .join('');
+
+    if (isSupabaseConfigured) {
+      setSubmitting(true);
+      const res = await signUpWithSupabase({
+        email,
+        password,
+        fullName,
+        shopName,
+        avatarInitials: initials || 'SO',
+      });
+      setSubmitting(false);
+      if (res.error) {
+        setError(res.error);
+        return;
+      }
+
+      updateUser({ name: fullName.trim(), email: email.trim(), avatarInitials: initials || 'SO' });
+      updateShop({ shopName: shopName.trim() });
+
+      if (res.needsEmailConfirmation) {
+        setConfirmationEmail(email.trim());
+        showToast('Account created in Supabase!', {
+          type: 'success',
+          description: 'Please verify your email link before logging in.',
+        });
+        return;
+      }
+
+      showToast('Account created & saved to Supabase!', {
+        type: 'success',
+        description: 'Completing your store setup...',
+      });
+      navigate('/onboarding');
+      return;
+    }
+
     updateUser({ name: fullName.trim(), email: email.trim(), avatarInitials: initials || 'SO' });
     updateShop({ shopName: shopName.trim() });
 
-    showToast('Account created (Demo)', {
+    showToast('Account created (Local Mode)', {
       type: 'success',
       description: 'Please verify your email code to continue.',
     });
     navigate('/verify-email');
   };
+
+  if (confirmationEmail) {
+    return (
+      <AuthLayout
+        title="Verify your email"
+        subtitle="Your account has been created in Supabase."
+      >
+        <div className="rounded-card border border-brand/30 bg-brand-light/40 p-6 text-center space-y-3">
+          <div className="h-11 w-11 rounded-full bg-brand text-white flex items-center justify-center mx-auto">
+            <CheckCircle2 className="h-6 w-6" />
+          </div>
+          <h2 className="text-base font-bold text-ink-primary">Confirmation Email Sent</h2>
+          <p className="text-xs text-ink-secondary leading-relaxed">
+            We sent a confirmation link to <strong className="text-ink-primary">{confirmationEmail}</strong>. Click the link in your inbox, then sign in.
+          </p>
+          <div className="pt-2">
+            <Link to="/login">
+              <Button className="w-full">Go to Login</Button>
+            </Link>
+          </div>
+        </div>
+      </AuthLayout>
+    );
+  }
 
   return (
     <AuthLayout
@@ -138,8 +202,8 @@ export const SignupPage: React.FC = () => {
           </span>
         </label>
 
-        <Button type="submit" size="lg" className="w-full" icon={<UserPlus className="h-4 w-4" />}>
-          Create Free Account
+        <Button type="submit" size="lg" className="w-full" disabled={submitting} icon={<UserPlus className="h-4 w-4" />}>
+          {submitting ? 'Creating Account...' : 'Create Free Account'}
         </Button>
 
         <p className="text-center text-xs text-ink-secondary pt-1">

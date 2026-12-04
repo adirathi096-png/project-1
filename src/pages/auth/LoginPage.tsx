@@ -4,6 +4,7 @@ import { Eye, EyeOff, LogIn } from 'lucide-react';
 import { AuthLayout } from '@/components/layout/AuthLayout';
 import { Button, Input } from '@/components/ui/Primitives';
 import { useToast } from '@/context/ToastContext';
+import { isSupabaseConfigured, signInWithSupabase } from '@/lib/supabaseClient';
 
 export const LoginPage: React.FC = () => {
   const navigate = useNavigate();
@@ -13,17 +14,33 @@ export const LoginPage: React.FC = () => {
   const [showPass, setShowPass] = useState(false);
   const [remember, setRemember] = useState(true);
   const [error, setError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!email.includes('@') || password.length < 4) {
-      setError('Please enter a valid email and password (min 4 characters).');
+    if (!email.includes('@') || password.length < 6) {
+      setError('Please enter a valid email and password (min 6 characters).');
       return;
     }
     setError('');
+    if (isSupabaseConfigured) {
+      setSubmitting(true);
+      const res = await signInWithSupabase({ email, password });
+      setSubmitting(false);
+      if (res.error) {
+        setError(res.error);
+        return;
+      }
+      showToast('Welcome back!', {
+        type: 'success',
+        description: 'Signed in via Supabase Auth and synced your workspace.',
+      });
+      navigate('/app');
+      return;
+    }
     showToast('Welcome back!', {
       type: 'success',
-      description: 'Signed in to your DukaanOS AI workspace.',
+      description: 'Signed in to your DukaanOS AI workspace (local mode).',
     });
     navigate('/app');
   };
@@ -87,8 +104,8 @@ export const LoginPage: React.FC = () => {
           </Link>
         </div>
 
-        <Button type="submit" size="lg" className="w-full" icon={<LogIn className="h-4 w-4" />}>
-          Login to Workspace
+        <Button type="submit" size="lg" className="w-full" disabled={submitting} icon={<LogIn className="h-4 w-4" />}>
+          {submitting ? 'Signing in...' : 'Login to Workspace'}
         </Button>
 
         <p className="text-center text-xs text-ink-secondary pt-2">

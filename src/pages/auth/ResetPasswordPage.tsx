@@ -4,6 +4,7 @@ import { KeyRound } from 'lucide-react';
 import { AuthLayout } from '@/components/layout/AuthLayout';
 import { Button, Input } from '@/components/ui/Primitives';
 import { useToast } from '@/context/ToastContext';
+import { isSupabaseConfigured, updatePasswordSupabase } from '@/lib/supabaseClient';
 
 export const ResetPasswordPage: React.FC = () => {
   const navigate = useNavigate();
@@ -11,8 +12,9 @@ export const ResetPasswordPage: React.FC = () => {
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [error, setError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (password.length < 6) {
       setError('New password must be at least 6 characters.');
@@ -22,7 +24,17 @@ export const ResetPasswordPage: React.FC = () => {
       setError('Passwords do not match.');
       return;
     }
-    showToast('Password updated (Simulated)', {
+    setError('');
+    if (isSupabaseConfigured) {
+      setSubmitting(true);
+      const res = await updatePasswordSupabase(password);
+      setSubmitting(false);
+      if (!res.ok) {
+        setError(res.error || 'Failed to update password.');
+        return;
+      }
+    }
+    showToast('Password updated!', {
       type: 'success',
       description: 'You can now login with your new password.',
     });
@@ -56,8 +68,8 @@ export const ResetPasswordPage: React.FC = () => {
           value={confirm}
           onChange={(e) => setConfirm(e.target.value)}
         />
-        <Button type="submit" size="lg" className="w-full" icon={<KeyRound className="h-4 w-4" />}>
-          Reset Password
+        <Button type="submit" size="lg" className="w-full" disabled={submitting} icon={<KeyRound className="h-4 w-4" />}>
+          {submitting ? 'Updating...' : 'Reset Password'}
         </Button>
         <p className="text-center text-xs text-ink-secondary">
           <Link to="/login" className="font-semibold text-brand hover:underline">

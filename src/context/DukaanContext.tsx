@@ -1,5 +1,15 @@
 import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { isSupabaseConfigured, loadStoreFromSupabase, saveStoreToSupabase } from '@/lib/supabaseClient';
+import {
+  AuthUserSummary,
+  isSupabaseConfigured,
+  loadStoreFromSupabase,
+  mapSupabaseUser,
+  saveStoreToSupabase,
+  signOutFromSupabase,
+  SUPABASE_STORE_ID,
+  supabase,
+  upsertUserProfile,
+} from '@/lib/supabaseClient';
 import {
   AIActionPreview,
   AIPreferences,
@@ -206,6 +216,8 @@ interface DukaanContextValue extends DukaanState {
     error: string | null;
   };
   syncNow: () => Promise<boolean>;
+  authUser: AuthUserSummary | null;
+  logout: () => Promise<void>;
 }
 
 const DukaanContext = createContext<DukaanContextValue | undefined>(undefined);
@@ -229,6 +241,11 @@ export const DukaanProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     return DEFAULT_STATE;
   });
 
+  const [authUser, setAuthUser] = useState<AuthUserSummary | null>(null);
+  const [authChecked, setAuthChecked] = useState(!isSupabaseConfigured);
+
+  const activeStoreId = authUser?.id || SUPABASE_STORE_ID;
+
   const [supabaseStatus, setSupabaseStatus] = useState<{
     configured: boolean;
     syncing: boolean;
@@ -243,12 +260,38 @@ export const DukaanProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   const remoteHydratedRef = useRef(!isSupabaseConfigured);
 
-  // Hydrate from Supabase on startup if configured
+  // Track Supabase Auth session (login / signup / logout)
   useEffect(() => {
-    if (!isSupabaseConfigured) return;
+    if (!supabase) {
+      setAuthChecked(true);
+      return;
+    }
+    let mounted = true;
+    supabase.auth.getSession().then(({ data }) => {
+      if (!mounted) return;
+      setAuthUser(mapSupabaseUser(data.session?.user ?? null));
+      setAuthChecked(true);
+    });
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (!mounted) return;
+      setAuthUser(mapSupabaseUser(session?.user ?? null));
+      setAuthChecked(true);
+    });
+    return () => {
+      mounted = false;
+      subscription.unsubscribe();
+    };
+  }, []);
+
+  // Hydrate from Supabase whenever auth user / activeStoreId resolves
+  useEffect(() => {
+    if (!isSupabaseConfigured || !authChecked) return;
     let cancelled = false;
+    remoteHydratedRef.current = false;
     setSupabaseStatus((s) => ({ ...s, syncing: true, error: null }));
-    loadStoreFromSupabase<Partial<DukaanState>>().then(({ data, error }) => {
+    loadStoreFromSupabase<Partial<DukaanState>>(activeStoreId).then(({ data, error }) => {
       if (cancelled) return;
       if (error) {
         setSupabaseStatus((s) => ({ ...s, syncing: false, error }));
@@ -256,6 +299,11 @@ export const DukaanProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         setState((prev) => ({
           ...prev,
           ...data,
+          user: {
+            ...prev.user,
+            ...(data.user || {}),
+            ...(authUser?.email ? { email: authUser.email } : {}),
+          },
           aiPrefs: { ...INITIAL_AI_PREFS, ...(data.aiPrefs || {}) },
         }));
         setSupabaseStatus({
@@ -265,6 +313,20 @@ export const DukaanProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           error: null,
         });
       } else {
+        if (authUser) {
+          setState((prev) => ({
+            ...prev,
+            user: {
+              ...prev.user,
+              email: authUser.email,
+              name: prev.user.name || authUser.fullName || prev.user.name,
+            },
+            shop: {
+              ...prev.shop,
+              shopName: prev.shop.shopName || authUser.shopName || prev.shop.shopName,
+            },
+          }));
+        }
         setSupabaseStatus((s) => ({ ...s, syncing: false, error: null }));
       }
       remoteHydratedRef.current = true;
@@ -272,7 +334,7 @@ export const DukaanProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [authChecked, activeStoreId]);
 
   useEffect(() => {
     try {
@@ -283,7 +345,10 @@ export const DukaanProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     if (!isSupabaseConfigured || !remoteHydratedRef.current) return;
     const timer = setTimeout(() => {
       setSupabaseStatus((s) => ({ ...s, syncing: true }));
-      saveStoreToSupabase(state).then(({ ok, error }) => {
+      saveStoreToSupabase(state, activeStoreId, {
+        ownerId: authUser?.id ?? null,
+        shopName: state.shop.shopName,
+      }).then(({ ok, error }) => {
         setSupabaseStatus({
           configured: true,
           syncing: false,
@@ -293,12 +358,15 @@ export const DukaanProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       });
     }, 600);
     return () => clearTimeout(timer);
-  }, [state]);
+  }, [state, activeStoreId, authUser?.id]);
 
   const syncNow = async () => {
     if (!isSupabaseConfigured) return false;
     setSupabaseStatus((s) => ({ ...s, syncing: true, error: null }));
-    const res = await saveStoreToSupabase(state);
+    const res = await saveStoreToSupabase(state, activeStoreId, {
+      ownerId: authUser?.id ?? null,
+      shopName: state.shop.shopName,
+    });
     setSupabaseStatus({
       configured: true,
       syncing: false,
@@ -306,6 +374,11 @@ export const DukaanProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       error: res.error,
     });
     return res.ok;
+  };
+
+  const logout = async () => {
+    await signOutFromSupabase();
+    setAuthUser(null);
   };
 
   const kpis = useMemo(() => {
@@ -1167,10 +1240,35 @@ export const DukaanProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     }));
   };
 
-  const updateUser = (patch: Partial<UserProfile>) =>
-    setState((prev) => ({ ...prev, user: { ...prev.user, ...patch } }));
-  const updateShop = (patch: Partial<ShopSettings>) =>
-    setState((prev) => ({ ...prev, shop: { ...prev.shop, ...patch } }));
+  const updateUser = (patch: Partial<UserProfile>) => {
+    setState((prev) => {
+      const nextUser = { ...prev.user, ...patch };
+      if (authUser) {
+        void upsertUserProfile({
+          id: authUser.id,
+          email: nextUser.email || authUser.email,
+          fullName: nextUser.name,
+          phone: nextUser.phone,
+          role: nextUser.role,
+          avatarInitials: nextUser.avatarInitials,
+        });
+      }
+      return { ...prev, user: nextUser };
+    });
+  };
+  const updateShop = (patch: Partial<ShopSettings>) => {
+    setState((prev) => {
+      const nextShop = { ...prev.shop, ...patch };
+      if (authUser) {
+        void upsertUserProfile({
+          id: authUser.id,
+          email: prev.user.email || authUser.email,
+          shopName: nextShop.shopName,
+        });
+      }
+      return { ...prev, shop: nextShop };
+    });
+  };
   const updateBusinessPrefs = (patch: Partial<BusinessPreferences>) =>
     setState((prev) => ({ ...prev, businessPrefs: { ...prev.businessPrefs, ...patch } }));
   const updateAIPrefs = (patch: Partial<AIPreferences>) =>
@@ -1228,6 +1326,8 @@ export const DukaanProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         resetDemoData,
         supabaseStatus,
         syncNow,
+        authUser,
+        logout,
       }}
     >
       {children}

@@ -13,6 +13,8 @@ import {
   HelpCircle,
   LayoutDashboard,
   Lightbulb,
+  LogIn,
+  LogOut,
   Megaphone,
   Menu,
   Moon,
@@ -59,7 +61,7 @@ const SIDEBAR_ITEMS = [
 export const AppShell: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
-  const { user, shop, notifications, resetDemoData } = useDukaan();
+  const { user, shop, notifications, resetDemoData, authUser, logout } = useDukaan();
   const { resolvedTheme, toggleTheme } = useTheme();
   const { showToast } = useToast();
 
@@ -374,6 +376,27 @@ export const AppShell: React.FC = () => {
                   >
                     <RotateCcw className="h-3.5 w-3.5" /> Clear Store Data
                   </button>
+                  {authUser ? (
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await logout();
+                        setProfileOpen(false);
+                        showToast('Signed out', { type: 'info' });
+                        navigate('/login');
+                      }}
+                      className="w-full flex items-center gap-2 rounded-lg px-3 py-2 text-red-600 dark:text-red-400 hover:bg-surface-secondary"
+                    >
+                      <LogOut className="h-3.5 w-3.5" /> Sign Out ({authUser.email})
+                    </button>
+                  ) : (
+                    <Link
+                      to="/login"
+                      className="flex items-center gap-2 rounded-lg px-3 py-2 text-brand hover:bg-surface-secondary"
+                    >
+                      <LogIn className="h-3.5 w-3.5" /> Sign In / Sync Account
+                    </Link>
+                  )}
                 </div>
               )}
             </div>
