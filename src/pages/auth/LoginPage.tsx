@@ -1,8 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Eye, EyeOff, LogIn, Sparkles } from 'lucide-react';
-import { AuthLayout } from '@/components/layout/AuthLayout';
-import { Button, Input } from '@/components/ui/Primitives';
+import { EyeOff, Sparkles } from 'lucide-react';
+import { PortalIcon, ProAuthPortal } from '@/components/ui/pro-sign-in-animation';
 import { useDukaan } from '@/context/DukaanContext';
 import { useToast } from '@/context/ToastContext';
 import { isSupabaseConfigured, signInWithSupabase } from '@/lib/supabaseClient';
@@ -17,6 +16,7 @@ export const LoginPage: React.FC = () => {
   const [remember, setRemember] = useState(true);
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [btnHover, setBtnHover] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -49,13 +49,15 @@ export const LoginPage: React.FC = () => {
   };
 
   return (
-    <AuthLayout
-      title="Welcome back"
+    <ProAuthPortal
+      mode="login"
+      title="Welcome back."
       subtitle="Sign in to your DukaanOS AI workspace."
+      hovering={btnHover}
     >
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form onSubmit={handleSubmit} className="space-y-3.5">
         <div
-          className={`rounded-control border px-3 py-2 text-[11px] font-medium ${
+          className={`rounded-control border px-3 py-2 text-[11px] font-medium rise ${
             isSupabaseConfigured
               ? 'border-emerald-300 bg-emerald-50/70 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300'
               : 'border-amber-300 bg-amber-50/80 text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-300'
@@ -65,45 +67,47 @@ export const LoginPage: React.FC = () => {
             ? 'Supabase Connected — Login & store data will sync to your Supabase project.'
             : 'Local Mode — Add VITE_SUPABASE_URL & VITE_SUPABASE_ANON_KEY in Vercel/env and redeploy to store logins in Supabase.'}
         </div>
+
         {error && (
           <div className="rounded-control border border-red-300 bg-red-50 dark:bg-red-950/40 dark:border-red-800 px-3 py-2 text-xs text-red-700 dark:text-red-300">
             {error}
           </div>
         )}
 
-        <Input
-          label="Email Address"
-          type="email"
-          required
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          placeholder="you@shopname.in"
-        />
+        <label className="field field-active rise">
+          <PortalIcon name="mail" className="ic" />
+          <input
+            type="email"
+            required
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder="you@shopname.in"
+            aria-label="Email Address"
+          />
+        </label>
 
-        <div className="space-y-1.5">
-          <label htmlFor="login-password" className="block text-xs font-medium text-ink-primary">
-            Password <span className="text-red-500">*</span>
-          </label>
-          <div className="relative">
-            <input
-              id="login-password"
-              type={showPass ? 'text' : 'password'}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className="w-full h-10 rounded-control border border-line bg-surface-main pl-3 pr-10 text-sm text-ink-primary focus:outline-none focus:border-brand focus:ring-2 focus:ring-brand/20"
-            />
-            <button
-              type="button"
-              onClick={() => setShowPass((v) => !v)}
-              aria-label={showPass ? 'Hide password' : 'Show password'}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-ink-secondary hover:text-ink-primary p-1"
-            >
-              {showPass ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-            </button>
-          </div>
-        </div>
+        <label className="field rise">
+          <PortalIcon name="lock" className="ic" />
+          <input
+            id="login-password"
+            type={showPass ? 'text' : 'password'}
+            required
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            placeholder="Password (min 6 characters)"
+            aria-label="Password"
+          />
+          <button
+            type="button"
+            onClick={() => setShowPass((v) => !v)}
+            aria-label={showPass ? 'Hide password' : 'Show password'}
+            className="text-ink-secondary hover:text-ink-primary p-0.5 shrink-0"
+          >
+            {showPass ? <EyeOff className="h-4 w-4" /> : <PortalIcon name="eye" className="ic eye" />}
+          </button>
+        </label>
 
-        <div className="flex items-center justify-between text-xs">
+        <div className="flex items-center justify-between text-xs rise">
           <label className="inline-flex items-center gap-2 cursor-pointer text-ink-secondary">
             <input
               type="checkbox"
@@ -111,32 +115,33 @@ export const LoginPage: React.FC = () => {
               onChange={(e) => setRemember(e.target.checked)}
               className="rounded border-line text-brand focus:ring-brand"
             />
-            Remember me on this device
+            Remember me
           </label>
-          <Link to="/forgot-password" className="font-medium text-brand hover:underline">
+          <Link to="/forgot-password" className="forgot">
             Forgot password?
           </Link>
         </div>
 
-        <Button type="submit" size="lg" className="w-full" disabled={submitting} icon={<LogIn className="h-4 w-4" />}>
-          {submitting ? 'Signing in...' : 'Login to Workspace'}
-        </Button>
+        <button
+          type="submit"
+          disabled={submitting}
+          onPointerEnter={() => setBtnHover(true)}
+          onPointerLeave={() => setBtnHover(false)}
+          className="primary rise"
+        >
+          {submitting ? 'Signing in...' : 'Sign in'}
+          <PortalIcon name="arrow" />
+        </button>
 
-        <div className="relative py-1">
-          <div className="absolute inset-0 flex items-center">
-            <span className="w-full border-t border-line" />
-          </div>
-          <div className="relative flex justify-center text-[11px] uppercase">
-            <span className="bg-surface-main px-2 text-ink-secondary">Or preview sample store</span>
-          </div>
+        <div className="or rise">
+          <i />
+          or
+          <i />
         </div>
 
-        <Button
+        <button
           type="button"
-          variant="outline"
-          size="md"
-          className="w-full"
-          icon={<Sparkles className="h-4 w-4 text-brand" />}
+          className="soc rise"
           onClick={() => {
             enterDemoMode();
             showToast('Kirana Demo Mode loaded', {
@@ -146,16 +151,17 @@ export const LoginPage: React.FC = () => {
             navigate('/app');
           }}
         >
-          Launch Kirana Demo (No Login Required)
-        </Button>
+          <Sparkles className="h-4 w-4 text-brand" />
+          Launch Kirana Demo (No Login)
+        </button>
 
-        <p className="text-center text-xs text-ink-secondary pt-2">
+        <p className="text-center text-xs text-ink-secondary pt-1 rise">
           Don’t have a shop account?{' '}
           <Link to="/signup" className="font-semibold text-brand hover:underline">
             Create free account
           </Link>
         </p>
       </form>
-    </AuthLayout>
+    </ProAuthPortal>
   );
 };

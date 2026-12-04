@@ -94,3 +94,443 @@
     padding: 0 !important;
   }
 }
+
+/* ============================================================================
+   Pro Sign-In / Sign-Up Animated Orbital Portal
+   ============================================================================ */
+@keyframes floo-rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes floo-orbit {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes floo-wave {
+  0% {
+    transform: scale(1);
+    opacity: 0;
+  }
+  10% {
+    opacity: 0.9;
+  }
+  100% {
+    transform: scale(3.3);
+    opacity: 0;
+  }
+}
+
+@keyframes floo-in-a {
+  from {
+    transform: rotate(-140deg) scale(0.6);
+    opacity: 0;
+  }
+}
+
+@keyframes floo-in-b {
+  from {
+    transform: rotate(140deg) scale(0.6);
+    opacity: 0;
+  }
+}
+
+@keyframes floo-blink {
+  50% {
+    opacity: 0;
+  }
+}
+
+@keyframes floo-sweep {
+  0%, 60% {
+    left: -50%;
+  }
+  100% {
+    left: 130%;
+  }
+}
+
+.floo-signin {
+  --tx: 0px;
+  --ty: 0px;
+  position: relative;
+  min-height: 100vh;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  overflow: hidden;
+  background-color: var(--bg-main);
+  color: var(--text-primary);
+  isolation: isolate;
+}
+
+.floo-signin .floo-defs {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.floo-signin .glow {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 720px;
+  height: 720px;
+  transform: translate(calc(-50% + var(--tx) * 0.7), calc(-50% + var(--ty) * 0.7));
+  border-radius: 9999px;
+  background: radial-gradient(
+    circle,
+    rgba(16, 185, 129, 0.22) 0%,
+    rgba(2, 238, 255, 0.1) 36%,
+    rgba(75, 100, 191, 0.05) 60%,
+    transparent 74%
+  );
+  filter: blur(42px);
+  pointer-events: none;
+  z-index: 0;
+  transition: opacity 0.35s ease, transform 0.2s ease-out;
+}
+
+.floo-signin.is-hovering .glow {
+  opacity: 1;
+  background: radial-gradient(
+    circle,
+    rgba(16, 185, 129, 0.32) 0%,
+    rgba(2, 238, 255, 0.16) 40%,
+    rgba(75, 100, 191, 0.08) 64%,
+    transparent 76%
+  );
+}
+
+.floo-signin .rings {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: min(1450px, 165vw);
+  height: min(1450px, 165vw);
+  transform: translate(calc(-50% + var(--tx)), calc(-50% + var(--ty)));
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0.72;
+}
+
+.dark .floo-signin .rings {
+  opacity: 0.9;
+}
+
+.floo-signin .rings .base {
+  fill: none;
+  stroke: var(--border);
+  stroke-width: 1.25;
+  opacity: 0.55;
+}
+
+.floo-signin .rings .wave {
+  fill: none;
+  stroke: rgba(16, 185, 129, 0.28);
+  stroke-width: 1.5;
+  transform-origin: 1000px 1000px;
+  animation: floo-wave 9s ease-out infinite;
+}
+
+.floo-signin .rings .wave-b {
+  animation-delay: -4.5s;
+}
+
+.floo-signin .rings .arc {
+  fill: none;
+  stroke: url(#floo-arc-gradient);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  transform-origin: 1000px 1000px;
+  animation: floo-orbit var(--duration, 44s) linear infinite;
+}
+
+.floo-signin .rings .arc.reverse {
+  animation-direction: reverse;
+}
+
+.floo-signin .top {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 18px 24px;
+  max-width: 1280px;
+  width: 100%;
+  margin: 0 auto;
+}
+
+.floo-signin .join {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.floo-signin .join a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.floo-signin .join a:hover {
+  text-decoration: underline;
+}
+
+.floo-signin .join svg {
+  width: 14px;
+  height: 14px;
+}
+
+.floo-signin .col {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  max-width: 430px;
+  margin: 8px auto;
+  padding: 28px 24px;
+  border-radius: 18px;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.88);
+  backdrop-filter: blur(16px);
+  box-shadow: 0 20px 50px -16px rgba(15, 23, 42, 0.16);
+}
+
+.dark .floo-signin .col {
+  background: rgba(20, 30, 24, 0.86);
+  box-shadow: 0 24px 60px -18px rgba(0, 0, 0, 0.55);
+}
+
+.floo-signin .mark {
+  width: 40px;
+  height: 40px;
+  margin-bottom: 12px;
+}
+
+.floo-signin .rise {
+  animation: floo-rise 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.floo-signin .col h1 {
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--text-primary);
+  margin: 0;
+}
+
+.floo-signin .sub {
+  font-size: 13px;
+  color: var(--text-secondary);
+  margin: 4px 0 16px;
+}
+
+.floo-signin .field {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 42px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--bg-main);
+  padding: 0 12px;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.floo-signin .field:focus-within,
+.floo-signin .field-active {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(5, 150, 105, 0.14);
+}
+
+.floo-signin .field .ic {
+  width: 16px;
+  height: 16px;
+  color: var(--text-secondary);
+  flex-shrink: 0;
+}
+
+.floo-signin .field input {
+  width: 100%;
+  background: transparent;
+  border: 0;
+  outline: none;
+  font-size: 13.5px;
+  color: var(--text-primary);
+}
+
+.floo-signin .field input::placeholder {
+  color: var(--text-secondary);
+  opacity: 0.78;
+}
+
+.floo-signin .field .eye {
+  cursor: pointer;
+}
+
+.floo-signin .caret {
+  width: 1.5px;
+  height: 16px;
+  background: var(--accent);
+  animation: floo-blink 1.1s steps(2) infinite;
+}
+
+.floo-signin .forgot {
+  display: inline-block;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--accent);
+}
+
+.floo-signin .forgot:hover {
+  text-decoration: underline;
+}
+
+.floo-signin .primary {
+  position: relative;
+  overflow: hidden;
+  width: 100%;
+  height: 42px;
+  border-radius: 10px;
+  border: 0;
+  background: var(--accent);
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: pointer;
+  transition: background-color 0.2s ease, transform 0.15s ease;
+}
+
+.floo-signin .primary:hover:not(:disabled) {
+  background: var(--accent-hover);
+}
+
+.floo-signin .primary:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.floo-signin .primary::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -50%;
+  width: 42%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.25), transparent);
+  transform: skewX(-20deg);
+  animation: floo-sweep 3.8s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.floo-signin .primary svg {
+  width: 16px;
+  height: 16px;
+}
+
+.floo-signin .or {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-secondary);
+  margin: 4px 0;
+}
+
+.floo-signin .or i {
+  flex: 1;
+  height: 1px;
+  background: var(--border);
+  font-style: normal;
+}
+
+.floo-signin .soc {
+  width: 100%;
+  height: 40px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--bg-card);
+  color: var(--text-primary);
+  font-size: 13px;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: pointer;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.floo-signin .soc:hover {
+  background: var(--bg-secondary);
+  border-color: var(--accent);
+}
+
+.floo-signin .soc svg {
+  width: 16px;
+  height: 16px;
+}
+
+.floo-signin .foot {
+  position: relative;
+  z-index: 2;
+  max-width: 1280px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 16px 24px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.floo-signin .foot nav {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.floo-signin .foot nav a:hover {
+  color: var(--text-primary);
+}
+
+@media (max-width: 640px) {
+  .floo-signin .top {
+    padding: 14px 16px;
+  }
+  .floo-signin .col {
+    margin: 4px 12px;
+    width: calc(100% - 24px);
+    padding: 22px 18px;
+  }
+  .floo-signin .foot {
+    padding: 14px 16px;
+  }
+}

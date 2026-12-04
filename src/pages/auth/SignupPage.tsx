@@ -1,15 +1,15 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { CheckCircle2, Eye, EyeOff, UserPlus } from 'lucide-react';
-import { AuthLayout } from '@/components/layout/AuthLayout';
-import { Button, Input } from '@/components/ui/Primitives';
+import { CheckCircle2, EyeOff, Sparkles, Store, User } from 'lucide-react';
+import { PortalIcon, ProAuthPortal } from '@/components/ui/pro-sign-in-animation';
+import { Button } from '@/components/ui/Primitives';
 import { useDukaan } from '@/context/DukaanContext';
 import { useToast } from '@/context/ToastContext';
 import { isSupabaseConfigured, signUpWithSupabase } from '@/lib/supabaseClient';
 
 export const SignupPage: React.FC = () => {
   const navigate = useNavigate();
-  const { updateUser, updateShop, loginLocal } = useDukaan();
+  const { updateUser, updateShop, loginLocal, enterDemoMode } = useDukaan();
   const { showToast } = useToast();
 
   const [fullName, setFullName] = useState('');
@@ -21,6 +21,7 @@ export const SignupPage: React.FC = () => {
   const [accepted, setAccepted] = useState(true);
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [btnHover, setBtnHover] = useState(false);
   const [confirmationEmail, setConfirmationEmail] = useState<string | null>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -98,11 +99,12 @@ export const SignupPage: React.FC = () => {
 
   if (confirmationEmail) {
     return (
-      <AuthLayout
-        title="Verify your email"
+      <ProAuthPortal
+        mode="signup"
+        title="Verify your email."
         subtitle="Your account has been created in Supabase."
       >
-        <div className="rounded-card border border-brand/30 bg-brand-light/40 p-6 text-center space-y-3">
+        <div className="rounded-card border border-brand/30 bg-brand-light/40 p-6 text-center space-y-3 rise">
           <div className="h-11 w-11 rounded-full bg-brand text-white flex items-center justify-center mx-auto">
             <CheckCircle2 className="h-6 w-6" />
           </div>
@@ -116,18 +118,20 @@ export const SignupPage: React.FC = () => {
             </Link>
           </div>
         </div>
-      </AuthLayout>
+      </ProAuthPortal>
     );
   }
 
   return (
-    <AuthLayout
-      title="Create your shop account"
+    <ProAuthPortal
+      mode="signup"
+      title="Create shop account."
       subtitle="Start managing inventory, billing, and AI insights in minutes."
+      hovering={btnHover}
     >
-      <form onSubmit={handleSubmit} className="space-y-3.5">
+      <form onSubmit={handleSubmit} className="space-y-3">
         <div
-          className={`rounded-control border px-3 py-2 text-[11px] font-medium ${
+          className={`rounded-control border px-3 py-2 text-[11px] font-medium rise ${
             isSupabaseConfigured
               ? 'border-emerald-300 bg-emerald-50/70 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300'
               : 'border-amber-300 bg-amber-50/80 text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-300'
@@ -137,71 +141,85 @@ export const SignupPage: React.FC = () => {
             ? 'Supabase Connected — New account & store details will be saved to Supabase.'
             : 'Local Mode — Add VITE_SUPABASE_URL & VITE_SUPABASE_ANON_KEY in Vercel/env and redeploy to save accounts in Supabase.'}
         </div>
+
         {error && (
           <div className="rounded-control border border-red-300 bg-red-50 dark:bg-red-950/40 dark:border-red-800 px-3 py-2 text-xs text-red-700 dark:text-red-300">
             {error}
           </div>
         )}
 
-        <Input
-          label="Full Name"
-          required
-          placeholder="Your Full Name"
-          value={fullName}
-          onChange={(e) => setFullName(e.target.value)}
-        />
-        <Input
-          label="Shop / Business Name"
-          required
-          placeholder="Your Store Name"
-          value={shopName}
-          onChange={(e) => setShopName(e.target.value)}
-        />
-        <Input
-          label="Email Address"
-          type="email"
-          required
-          placeholder="owner@yourstore.in"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-        />
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div className="space-y-1.5">
-            <label htmlFor="signup-pass" className="block text-xs font-medium text-ink-primary">
-              Password <span className="text-red-500">*</span>
-            </label>
-            <div className="relative">
-              <input
-                id="signup-pass"
-                type={showPass ? 'text' : 'password'}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="Min 6 chars"
-                className="w-full h-10 rounded-control border border-line bg-surface-main pl-3 pr-9 text-sm text-ink-primary focus:outline-none focus:border-brand"
-              />
-              <button
-                type="button"
-                onClick={() => setShowPass((v) => !v)}
-                aria-label="Toggle password visibility"
-                className="absolute right-2 top-1/2 -translate-y-1/2 text-ink-secondary p-1"
-              >
-                {showPass ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-              </button>
-            </div>
-          </div>
-
-          <Input
-            label="Confirm Password"
-            type={showPass ? 'text' : 'password'}
+        <label className="field field-active rise">
+          <User className="ic" />
+          <input
+            type="text"
             required
-            placeholder="Re-enter password"
-            value={confirmPassword}
-            onChange={(e) => setConfirmPassword(e.target.value)}
+            placeholder="Your Full Name"
+            value={fullName}
+            onChange={(e) => setFullName(e.target.value)}
+            aria-label="Full Name"
           />
+        </label>
+
+        <label className="field rise">
+          <Store className="ic" />
+          <input
+            type="text"
+            required
+            placeholder="Shop / Business Name"
+            value={shopName}
+            onChange={(e) => setShopName(e.target.value)}
+            aria-label="Shop or Business Name"
+          />
+        </label>
+
+        <label className="field rise">
+          <PortalIcon name="mail" className="ic" />
+          <input
+            type="email"
+            required
+            placeholder="owner@yourstore.in"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            aria-label="Email Address"
+          />
+        </label>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <label className="field rise">
+            <PortalIcon name="lock" className="ic" />
+            <input
+              id="signup-pass"
+              type={showPass ? 'text' : 'password'}
+              required
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="Password (min 6)"
+              aria-label="Password"
+            />
+            <button
+              type="button"
+              onClick={() => setShowPass((v) => !v)}
+              aria-label="Toggle password visibility"
+              className="text-ink-secondary hover:text-ink-primary p-0.5 shrink-0"
+            >
+              {showPass ? <EyeOff className="h-4 w-4" /> : <PortalIcon name="eye" className="ic eye" />}
+            </button>
+          </label>
+
+          <label className="field rise">
+            <PortalIcon name="lock" className="ic" />
+            <input
+              type={showPass ? 'text' : 'password'}
+              required
+              placeholder="Confirm password"
+              value={confirmPassword}
+              onChange={(e) => setConfirmPassword(e.target.value)}
+              aria-label="Confirm Password"
+            />
+          </label>
         </div>
 
-        <label className="flex items-start gap-2 text-xs text-ink-secondary cursor-pointer pt-1">
+        <label className="flex items-start gap-2 text-xs text-ink-secondary cursor-pointer pt-0.5 rise">
           <input
             type="checkbox"
             checked={accepted}
@@ -209,22 +227,51 @@ export const SignupPage: React.FC = () => {
             className="mt-0.5 rounded border-line text-brand focus:ring-brand"
           />
           <span>
-            I agree to the DukaanOS AI <span className="text-ink-primary font-medium">Terms of Service</span> and{' '}
-            <span className="text-ink-primary font-medium">Privacy Policy</span> (prototype mode).
+            I agree to DukaanOS AI <span className="text-ink-primary font-medium">Terms</span> &{' '}
+            <span className="text-ink-primary font-medium">Privacy Policy</span>.
           </span>
         </label>
 
-        <Button type="submit" size="lg" className="w-full" disabled={submitting} icon={<UserPlus className="h-4 w-4" />}>
+        <button
+          type="submit"
+          disabled={submitting}
+          onPointerEnter={() => setBtnHover(true)}
+          onPointerLeave={() => setBtnHover(false)}
+          className="primary rise"
+        >
           {submitting ? 'Creating Account...' : 'Create Free Account'}
-        </Button>
+          <PortalIcon name="arrow" />
+        </button>
 
-        <p className="text-center text-xs text-ink-secondary pt-1">
+        <div className="or rise">
+          <i />
+          or
+          <i />
+        </div>
+
+        <button
+          type="button"
+          className="soc rise"
+          onClick={() => {
+            enterDemoMode();
+            showToast('Kirana Demo Mode loaded', {
+              type: 'info',
+              description: 'Loaded sample Indian kirana dataset (Sharma Kirana).',
+            });
+            navigate('/app');
+          }}
+        >
+          <Sparkles className="h-4 w-4 text-brand" />
+          Try Kirana Demo (No Signup)
+        </button>
+
+        <p className="text-center text-xs text-ink-secondary pt-0.5 rise">
           Already registered?{' '}
           <Link to="/login" className="font-semibold text-brand hover:underline">
             Login here
           </Link>
         </p>
       </form>
-    </AuthLayout>
+    </ProAuthPortal>
   );
 };
