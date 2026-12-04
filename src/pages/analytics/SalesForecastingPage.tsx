@@ -19,14 +19,13 @@ import { formatIndianDate, formatINR } from '@/utils/format';
 
 export const SalesForecastingPage: React.FC = () => {
   const navigate = useNavigate();
-  const { analytics, createPurchaseOrder, addAuditLog } = useDukaan();
+  const { analytics, createPurchaseOrder, addAuditLog, isDemoMode } = useDukaan();
   const { showToast } = useToast();
 
   const [horizon, setHorizon] = useState<'2w' | '4w' | '8w'>('4w');
   const [budget, setBudget] = useState('5000');
 
   const predictions = analytics.stockPredictions;
-  const forecastSeries = analytics.forecastSeries;
   const highRisks = predictions.filter((p) => p.riskLevel === 'high');
   const medRisks = predictions.filter((p) => p.riskLevel === 'medium');
   const insufficientItems = predictions.filter((p) => p.riskLevel === 'insufficient_data');
@@ -37,6 +36,28 @@ export const SalesForecastingPage: React.FC = () => {
     analytics.revenueTrend.length > 0
       ? analytics.revenueTrend.reduce((s, d) => s + d.revenue, 0) / analytics.revenueTrend.length
       : 0;
+
+  const forecastSeries = React.useMemo(() => {
+    const base = analytics.revenueTrend.map((d) => ({
+      period: d.day,
+      actual: d.revenue as number | null,
+      forecast: null as number | null,
+      upper: null as number | null,
+    }));
+    if (avgDailyRev <= 0 || base.length < 2) return base;
+    const steps = horizon === '2w' ? 2 : horizon === '4w' ? 4 : 6;
+    for (let i = 1; i <= steps; i += 1) {
+      const growthFactor = 1 + i * 0.03;
+      const est = Math.round(avgDailyRev * growthFactor);
+      base.push({
+        period: `+${i}w Est`,
+        actual: null,
+        forecast: est,
+        upper: Math.round(est * 1.18),
+      });
+    }
+    return base;
+  }, [analytics.revenueTrend, avgDailyRev, horizon]);
 
   const handleCreatePOFromSuggestion = (pred: StockPrediction) => {
     const qty = pred.suggestedReorderQty > 0 ? pred.suggestedReorderQty : 20;
@@ -95,7 +116,7 @@ export const SalesForecastingPage: React.FC = () => {
       <div className="rounded-card border border-blue-200 dark:border-blue-800/60 bg-blue-50/70 dark:bg-blue-950/30 p-4 flex items-start gap-3 text-xs text-ink-primary">
         <Info className="h-4 w-4 text-blue-600 dark:text-blue-400 shrink-0 mt-0.5" />
         <p className="leading-relaxed">
-          <strong>Methodology & Limitations (DEMO DATA):</strong> Products with fewer than 7 days of tracked history are flagged{' '}
+          <strong>Methodology & Limitations ({isDemoMode ? 'DEMO DATA' : 'LIVE STORE DATA'}):</strong> Products with fewer than 7 days of tracked history are flagged{' '}
           <strong>Insufficient Data</strong>. Zero-sales items report 0.00/day velocity without division errors. Predictions are estimates, not guarantees.
         </p>
       </div>
@@ -161,9 +182,25 @@ export const SalesForecastingPage: React.FC = () => {
             </div>
           ))}
         </div>
-        <div className="text-xs text-ink-secondary flex justify-between border-t border-line pt-3">
-          <span>Planned Spend: <strong className="text-ink-primary">{formatINR(budgetPlan.totalCost)}</strong></span>
-          <span>Remaining Budget: <strong className="text-brand">{formatINR(budgetPlan.remainingBudget)}</strong></span>
+        <div className="text-xs text-ink-secondary flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3">
+          <div className="flex items-center gap-4">
+            <span>Planned Spend: <strong className="text-ink-primary">{formatINR(budgetPlan.totalCost)}</strong></span>
+            <span>Remaining Budget: <strong className="text-brand">{formatINR(budgetPlan.remainingBudget)}</strong></span>
+          </div>
+          {budgetPlan.items.length > 0 && (
+            <Button
+              size="xs"
+              variant="secondary"
+              icon={<ClipboardPlus className="h-3.5 w-3.5" />}
+              onClick={() => {
+                const topItem = budgetPlan.items[0];
+                const pred = predictions.find((p) => p.productId === topItem.productId);
+                if (pred) handleCreatePOFromSuggestion({ ...pred, suggestedReorderQty: topItem.quantity });
+              }}
+            >
+              Order Top Priority PO ({budgetPlan.items[0].productName.split(' ')[0]})
+            </Button>
+          )}
         </div>
       </Card>
 

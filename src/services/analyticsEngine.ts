@@ -606,13 +606,15 @@ export function generateIntelligentAlerts(
 
   const elec = expenses.find((e) => e.category === 'Electricity' && e.amount > 4000);
   if (elec) {
+    const totalExp = Math.max(1, expenses.reduce((s, e) => s + e.amount, 0));
+    const sharePct = Math.round((elec.amount / totalExp) * 100);
     alerts.push({
       id: `ai-alert-exp-${elec.id}`,
       type: 'ai_insight',
       severity: 'warning',
-      title: 'Electricity Expense Spike Detected',
-      message: `${elec.title} (${formatINR(elec.amount)}) is 12% above prior ₹3,790 month.`,
-      supportingData: `Tracked in Expense Ledger`,
+      title: 'High Electricity Expense Alert',
+      message: `${elec.title} (${formatINR(elec.amount)}) accounts for ${sharePct}% of your recorded operating expenses.`,
+      supportingData: `Tracked in Expense Ledger (${formatINR(totalExp)} total opex)`,
       recommendedAction: 'Check freezer maintenance & power usage',
       timestamp: 'Live Engine',
       read: false,

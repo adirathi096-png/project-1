@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Eye, EyeOff, LogIn } from 'lucide-react';
+import { Eye, EyeOff, LogIn, Sparkles } from 'lucide-react';
 import { AuthLayout } from '@/components/layout/AuthLayout';
 import { Button, Input } from '@/components/ui/Primitives';
 import { useDukaan } from '@/context/DukaanContext';
@@ -9,7 +9,7 @@ import { isSupabaseConfigured, signInWithSupabase } from '@/lib/supabaseClient';
 
 export const LoginPage: React.FC = () => {
   const navigate = useNavigate();
-  const { loginLocal } = useDukaan();
+  const { loginLocal, enterDemoMode } = useDukaan();
   const { showToast } = useToast();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -120,6 +120,33 @@ export const LoginPage: React.FC = () => {
 
         <Button type="submit" size="lg" className="w-full" disabled={submitting} icon={<LogIn className="h-4 w-4" />}>
           {submitting ? 'Signing in...' : 'Login to Workspace'}
+        </Button>
+
+        <div className="relative py-1">
+          <div className="absolute inset-0 flex items-center">
+            <span className="w-full border-t border-line" />
+          </div>
+          <div className="relative flex justify-center text-[11px] uppercase">
+            <span className="bg-surface-main px-2 text-ink-secondary">Or preview sample store</span>
+          </div>
+        </div>
+
+        <Button
+          type="button"
+          variant="outline"
+          size="md"
+          className="w-full"
+          icon={<Sparkles className="h-4 w-4 text-brand" />}
+          onClick={() => {
+            enterDemoMode();
+            showToast('Kirana Demo Mode loaded', {
+              type: 'info',
+              description: 'Loaded sample Indian kirana dataset (Sharma Kirana). Reset or exit anytime.',
+            });
+            navigate('/app');
+          }}
+        >
+          Launch Kirana Demo (No Login Required)
         </Button>
 
         <p className="text-center text-xs text-ink-secondary pt-2">

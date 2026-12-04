@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowRight, Download, Sparkles } from 'lucide-react';
 import {
@@ -15,15 +15,64 @@ import {
 import { Badge, Button, Card, PageHeader } from '@/components/ui/Primitives';
 import { useDukaan } from '@/context/DukaanContext';
 import { useToast } from '@/context/ToastContext';
+import { computeProfitIntelligence } from '@/services/analyticsEngine';
 import { downloadCSV, formatINR } from '@/utils/format';
 
 export const ProfitFinancePage: React.FC = () => {
   const navigate = useNavigate();
-  const { analytics } = useDukaan();
+  const { products, orders, expenses, isDemoMode } = useDukaan();
   const { showToast } = useToast();
-  const [period, setPeriod] = useState('Dec 2026');
+  const [period, setPeriod] = useState('Last 6 Months');
 
-  const { profitIntel, monthlyFinance } = analytics;
+  const { profitIntel, monthlyFinance } = useMemo(() => {
+    const scopedOrders = orders.filter((o) => {
+      if (o.orderStatus === 'Cancelled') return false;
+      if (period === 'Dec 2026 (Current)') return o.date.startsWith('2026-12');
+      return true;
+    });
+    const scopedExpenses = expenses.filter((e) => {
+      if (period === 'Dec 2026 (Current)') return e.date.startsWith('2026-12');
+      return true;
+    });
+    const rev = scopedOrders.reduce((s, o) => s + o.total, 0);
+    const cogs = scopedOrders.reduce((os, ord) => {
+      return (
+        os +
+        ord.items.reduce((is, it) => {
+          const prod = products.find((p) => p.id === it.productId);
+          return is + (prod ? prod.purchasePrice : it.price * 0.8) * it.quantity;
+        }, 0)
+      );
+    }, 0);
+    const expTotal = scopedExpenses.reduce((s, e) => s + e.amount, 0);
+    const net = Math.round(rev - cogs - expTotal);
+
+    const monthMap = new Map<string, { month: string; revenue: number; cogs: number; expenses: number; netProfit: number }>();
+    for (const ord of scopedOrders) {
+      const mk = ord.date.slice(0, 7);
+      const ordCost = ord.items.reduce((is, it) => {
+        const prod = products.find((p) => p.id === it.productId);
+        return is + (prod ? prod.purchasePrice : it.price * 0.8) * it.quantity;
+      }, 0);
+      const curr = monthMap.get(mk) ?? { month: mk, revenue: 0, cogs: 0, expenses: 0, netProfit: 0 };
+      curr.revenue += ord.total;
+      curr.cogs += Math.round(ordCost);
+      curr.netProfit = curr.revenue - curr.cogs - curr.expenses;
+      monthMap.set(mk, curr);
+    }
+    for (const exp of scopedExpenses) {
+      const mk = exp.date.slice(0, 7);
+      const curr = monthMap.get(mk) ?? { month: mk, revenue: 0, cogs: 0, expenses: 0, netProfit: 0 };
+      curr.expenses += exp.amount;
+      curr.netProfit = curr.revenue - curr.cogs - curr.expenses;
+      monthMap.set(mk, curr);
+    }
+
+    return {
+      profitIntel: computeProfitIntelligence(products, rev, scopedExpenses, net),
+      monthlyFinance: Array.from(monthMap.values()).sort((a, b) => a.month.localeCompare(b.month)),
+    };
+  }, [products, orders, expenses, period]);
 
   const handleExport = () => {
     downloadCSV(
@@ -47,9 +96,9 @@ export const ProfitFinancePage: React.FC = () => {
               onChange={(e) => setPeriod(e.target.value)}
               className="h-9 rounded-control border border-line bg-surface-card px-3 text-xs text-ink-primary"
             >
-              <option>Dec 2026 (Current)</option>
-              <option>Last 6 Months</option>
-              <option>FY 2026–27</option>
+              <option value="Last 6 Months">All Tracked Months</option>
+              <option value="Dec 2026 (Current)">Dec 2026 (Current)</option>
+              <option value="FY 2026–27">FY 2026–27</option>
             </select>
             <Button variant="outline" size="sm" onClick={handleExport} icon={<Download className="h-3.5 w-3.5" />}>
               Export Financial Report
@@ -99,7 +148,9 @@ export const ProfitFinancePage: React.FC = () => {
             <Sparkles className="h-4 w-4 text-brand" />
             AI Profit Optimization Recommendations
           </h2>
-          <Badge variant="info">DEMO DATA • Estimates only</Badge>
+          <Badge variant={isDemoMode ? 'info' : 'success'}>
+            {isDemoMode ? 'DEMO DATA • Estimates only' : 'Live Store Estimates'}
+          </Badge>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">

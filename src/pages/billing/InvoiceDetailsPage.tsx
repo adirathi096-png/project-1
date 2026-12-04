@@ -77,10 +77,10 @@ export const InvoiceDetailsPage: React.FC = () => {
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() => showToast('Simulated PDF download ready', { type: 'info', description: `${invoice.invoiceNumber}.pdf` })}
+                onClick={() => window.print()}
                 icon={<Download className="h-3.5 w-3.5" />}
               >
-                Download PDF
+                Save PDF
               </Button>
               <Button size="sm" variant="secondary" onClick={() => window.print()} icon={<Printer className="h-3.5 w-3.5" />}>
                 Print Invoice

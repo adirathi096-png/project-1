@@ -34,7 +34,7 @@ import {
 } from 'lucide-react';
 import { BrandLogo } from '@/components/BrandLogo';
 import { CommandPalette } from '@/components/CommandPalette';
-import { useDukaan } from '@/context/DukaanContext';
+import { useDukaan, DashboardDateRange } from '@/context/DukaanContext';
 import { useTheme } from '@/context/ThemeContext';
 import { useToast } from '@/context/ToastContext';
 import { cn } from '@/utils/format';
@@ -61,7 +61,7 @@ const SIDEBAR_ITEMS = [
 export const AppShell: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
-  const { user, shop, notifications, resetDemoData, authUser, isAuthenticated, logout } = useDukaan();
+  const { user, shop, notifications, resetDemoData, authUser, isAuthenticated, isDemoMode, exitDemoMode, dateRange, setDateRange, logout } = useDukaan();
   const { resolvedTheme, toggleTheme } = useTheme();
   const { showToast } = useToast();
 
@@ -70,7 +70,6 @@ export const AppShell: React.FC = () => {
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
-  const [dateRange, setDateRange] = useState('This Month (Dec 2026)');
   const [searchInput, setSearchInput] = useState('');
 
   const unreadCount = notifications.filter((n) => !n.read).length;
@@ -252,15 +251,16 @@ export const AppShell: React.FC = () => {
                 aria-label="Select date range"
                 value={dateRange}
                 onChange={(e) => {
-                  setDateRange(e.target.value);
-                  showToast(`Date filter: ${e.target.value}`, { type: 'info' });
+                  const next = e.target.value as DashboardDateRange;
+                  setDateRange(next);
+                  showToast(`Dashboard & charts filtered: ${next}`, { type: 'info' });
                 }}
                 className="bg-transparent text-xs font-medium focus:outline-none cursor-pointer"
               >
-                <option>Today (04 Dec 2026)</option>
-                <option>Last 7 Days</option>
-                <option>This Month (Dec 2026)</option>
-                <option>Last 30 Days</option>
+                <option value="Today (04 Dec 2026)">Today (04 Dec 2026)</option>
+                <option value="Last 7 Days">Last 7 Days</option>
+                <option value="This Month (Dec 2026)">This Month (Dec 2026)</option>
+                <option value="Last 30 Days">Last 30 Days</option>
               </select>
             </div>
 
@@ -402,6 +402,42 @@ export const AppShell: React.FC = () => {
             </div>
           </div>
         </header>
+
+        {/* Demo Mode Transparency Banner */}
+        {isDemoMode && (
+          <div className="border-b border-amber-300/60 dark:border-amber-800/70 bg-amber-50/90 dark:bg-amber-950/40 px-4 sm:px-6 py-2 flex flex-wrap items-center justify-between gap-2 text-xs no-print">
+            <div className="flex items-center gap-2 text-amber-900 dark:text-amber-200">
+              <span className="inline-flex items-center rounded-full bg-amber-500/20 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide">
+                Demo Data
+              </span>
+              <span>
+                Exploring sample Indian Kirana dataset (<strong>{shop.shopName}</strong>). Changes stay local in your browser.
+              </span>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  resetDemoData();
+                  showToast('Demo Kirana dataset reset to initial state', { type: 'success' });
+                }}
+                className="rounded-md border border-amber-400/70 px-2.5 py-1 text-[11px] font-semibold text-amber-900 dark:text-amber-200 hover:bg-amber-500/15"
+              >
+                Reset Demo
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  exitDemoMode();
+                  navigate('/login');
+                }}
+                className="rounded-md bg-brand px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-brand-hover"
+              >
+                Sign In / Create Account
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* Page Content */}
         <main className="flex-1 p-3.5 sm:p-6 lg:p-8 pb-24 md:pb-8 max-w-[1440px] w-full mx-auto min-w-0">

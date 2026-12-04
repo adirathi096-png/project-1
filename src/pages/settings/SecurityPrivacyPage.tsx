@@ -3,26 +3,39 @@ import { Cloud, KeyRound, Laptop, RefreshCw, RotateCcw, ShieldCheck } from 'luci
 import { Badge, Button, Card, Input } from '@/components/ui/Primitives';
 import { useDukaan } from '@/context/DukaanContext';
 import { useToast } from '@/context/ToastContext';
+import { isSupabaseConfigured, updatePasswordSupabase } from '@/lib/supabaseClient';
 import { SettingsLayout } from './SettingsNav';
 
 export const SecurityPrivacyPage: React.FC = () => {
-  const { resetDemoData, supabaseStatus, syncNow } = useDukaan();
+  const { resetDemoData, supabaseStatus, syncNow, authUser } = useDukaan();
   const { showToast } = useToast();
   const [currPass, setCurrPass] = useState('');
   const [newPass, setNewPass] = useState('');
   const [confirmPass, setConfirmPass] = useState('');
+  const [updatingPass, setUpdatingPass] = useState(false);
   const [twoFactor, setTwoFactor] = useState(true);
 
-  const handlePasswordChange = (e: React.FormEvent) => {
+  const handlePasswordChange = async (e: React.FormEvent) => {
     e.preventDefault();
     if (newPass.length < 6 || newPass !== confirmPass) {
       showToast('Passwords must match and be at least 6 characters', { type: 'error' });
       return;
     }
-    setCurrPass('');
-    setNewPass('');
-    setConfirmPass('');
-    showToast('Password updated (Simulated)', { type: 'success' });
+    if (isSupabaseConfigured && authUser) {
+      setUpdatingPass(true);
+      const res = await updatePasswordSupabase(newPass);
+      setUpdatingPass(false);
+      if (!res.ok) {
+        showToast(res.error || 'Could not update password', { type: 'error' });
+        return;
+      }
+      setCurrPass('');
+      setNewPass('');
+      setConfirmPass('');
+      showToast('Password updated in Supabase Auth', { type: 'success' });
+      return;
+    }
+    showToast('Sign in with a Supabase account to change your real password.', { type: 'info' });
   };
 
   return (
@@ -31,13 +44,15 @@ export const SecurityPrivacyPage: React.FC = () => {
         <Card padding="lg">
           <h2 className="text-base font-semibold text-ink-primary mb-4 flex items-center gap-2">
             <KeyRound className="h-4 w-4 text-brand" />
-            Change Password (Simulated)
+            Change Account Password
           </h2>
           <form onSubmit={handlePasswordChange} className="space-y-4 max-w-md">
             <Input label="Current Password" type="password" value={currPass} onChange={(e) => setCurrPass(e.target.value)} />
             <Input label="New Password" type="password" value={newPass} onChange={(e) => setNewPass(e.target.value)} />
             <Input label="Confirm New Password" type="password" value={confirmPass} onChange={(e) => setConfirmPass(e.target.value)} />
-            <Button type="submit">Update Password</Button>
+            <Button type="submit" disabled={updatingPass}>
+              {updatingPass ? 'Updating...' : 'Update Password'}
+            </Button>
           </form>
         </Card>
 

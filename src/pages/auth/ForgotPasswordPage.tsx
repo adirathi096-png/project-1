@@ -37,9 +37,14 @@ export const ForgotPasswordPage: React.FC = () => {
           <div className="h-11 w-11 rounded-full bg-brand text-white flex items-center justify-center mx-auto">
             <CheckCircle2 className="h-6 w-6" />
           </div>
-          <h2 className="text-base font-bold text-ink-primary">Reset Link Sent (Simulated)</h2>
+          <h2 className="text-base font-bold text-ink-primary">
+            {isSupabaseConfigured ? 'Password Reset Email Sent' : 'Reset Link Sent (Local Preview)'}
+          </h2>
           <p className="text-xs text-ink-secondary leading-relaxed">
-            We’ve simulated sending a password reset link to <strong className="text-ink-primary">{email}</strong>.
+            {isSupabaseConfigured
+              ? 'Check your inbox for the Supabase password reset link sent to '
+              : 'In local mode, email delivery is unavailable for '}
+            <strong className="text-ink-primary">{email}</strong>.
           </p>
           <div className="pt-2 flex flex-col gap-2">
             <Link to="/reset-password">

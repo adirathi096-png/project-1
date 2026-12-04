@@ -236,4 +236,56 @@ describe('DukaanOS AI Intelligence & Analytics Suite', () => {
     const saleRes = await executeAIQuery('Create bill for 5 Parle-G', emptyCtx);
     expect(saleRes.message.isError).toBe(true);
   });
+
+  it('16. End-to-end 12-step Kirana business workflow succeeds with consistent calculations', async () => {
+    const validOrders = INITIAL_ORDERS.filter((o) => o.orderStatus !== 'Cancelled');
+    const demoRevenue = validOrders.reduce((s, o) => s + o.total, 0);
+    const demoCogs = validOrders.reduce(
+      (sum, ord) =>
+        sum +
+        ord.items.reduce((is, it) => {
+          const p = INITIAL_PRODUCTS.find((x) => x.id === it.productId);
+          return is + (p ? p.purchasePrice : it.price * 0.8) * it.quantity;
+        }, 0),
+      0
+    );
+    const demoExpenses = INITIAL_EXPENSES.reduce((s, e) => s + e.amount, 0);
+    const demoNetProfit = Math.round(demoRevenue - demoCogs - demoExpenses);
+    expect(demoRevenue).toBeGreaterThan(100000);
+    expect(demoNetProfit).toBeGreaterThan(0);
+
+    const ctx = makeContext({
+      totalRevenue: demoRevenue,
+      totalOrders: validOrders.length,
+      netProfit: demoNetProfit,
+    });
+
+    // Step 2-3: Daily sales query
+    const dailyRes = await executeAIQuery('Aaj kitni sale hui?', ctx);
+    expect(dailyRes.message.intent).toBe('sales_today');
+    expect(dailyRes.message.text).toContain('2,892');
+
+    // Step 4-5: Stock-out prediction query
+    const stockPredRes = await executeAIQuery('Agle 7 din mein kaunsa stock khatam hoga?', ctx);
+    expect(stockPredRes.message.intent).toBe('stock_prediction');
+    expect(stockPredRes.message.dataTable?.rows.length).toBeGreaterThan(0);
+
+    // Step 6-8: ₹5000 restocking suggestion + pending PO action preview + stock update math
+    const budgetRes = await executeAIQuery('₹5000 ke budget mein restocking suggest karo.', ctx);
+    expect(budgetRes.message.intent).toBe('budget_restock');
+    expect(budgetRes.message.actionPreview?.actionType).toBe('create_purchase_order');
+    expect(budgetRes.message.actionPreview?.status).toBe('pending');
+    expect(budgetRes.message.actionPreview?.totalAmount).toBeLessThanOrEqual(5000);
+
+    // Step 9-10: Profit analysis query
+    const profitRes = await executeAIQuery('Sabse profitable product kaunsa hai?', ctx);
+    expect(profitRes.message.intent).toBe('profit_analysis');
+    expect(profitRes.message.metrics?.some((m) => m.label === 'Net Profit')).toBe(true);
+
+    // Step 11-12: Hindi promotional message generation using real inventory item
+    const promoRes = await executeAIQuery('Customers ke liye Hindi promotional message banao', ctx);
+    expect(promoRes.message.intent).toBe('marketing_promo');
+    expect(promoRes.message.text).toMatch(/[\u0900-\u097F]/);
+    expect(promoRes.message.text).toContain('₹');
+  });
 });

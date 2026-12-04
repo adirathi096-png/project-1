@@ -249,8 +249,8 @@ export function parseBusinessIntent(
     return { intent: 'budget_restock', amountINR: amountINR ?? 5000, languageDetected };
   }
 
-  // Stock-out prediction (e.g. "Next week kaunsa product khatam ho sakta hai?")
-  if (/\b(khatam|run out|stock.?out|next week|agle hafte|predict|forecast|risk)\b/i.test(q)) {
+  // Stock-out prediction (e.g. "Next week kaunsa product khatam ho sakta hai?" or "Agle 7 din mein...")
+  if (/\b(khatam|run out|stock.?out|next week|agle hafte|agle \d+ din|next \d+ days|predict|forecast|risk)\b/i.test(q)) {
     return { intent: 'stock_prediction', matchedProduct, languageDetected };
   }
 
@@ -280,7 +280,7 @@ export function parseBusinessIntent(
   }
 
   // Profit analysis
-  if (/\b(profit|margin|improvement|munafa|faayda|net|gross|cogs)\b/i.test(q)) {
+  if (/\b(profit(?:able|ability|s)?|margins?|improvement|munafa|faayda|net|gross|cogs)\b/i.test(q)) {
     return { intent: 'profit_analysis', languageDetected };
   }
 
@@ -534,14 +534,17 @@ function buildDeterministicResponse(query: string, ctx: AIExecutionContext): { m
     case 'budget_restock': {
       const budget = parsed.amountINR ?? 5000;
       const plan = computeBudgetRestockPlan(predictions, budget);
+      const topPick = plan.items[0];
+      const topPred = topPick ? predictions.find((p) => p.productId === topPick.productId) : undefined;
       return {
+        lastProductId: topPick?.productId,
         message: {
           id,
           sender: 'ai',
           timestamp,
           intent: parsed.intent,
           providerLabel,
-          text: `${formatINR(budget)} ke budget ke andar maine ${plan.items.length} high-priority items ka restock plan banaya hai. Total cost: ${formatINR(plan.totalCost)} (Remaining: ${formatINR(plan.remainingBudget)}).`,
+          text: `${formatINR(budget)} ke budget ke andar maine ${plan.items.length} high-priority items ka restock plan banaya hai. Total cost: ${formatINR(plan.totalCost)} (Remaining: ${formatINR(plan.remainingBudget)}).${topPick ? ` Sabse urgent ${topPick.productName.split(' (')[0]} (${topPick.quantity} units) ka PO preview niche ready hai — Confirm karne par Purchase Order create hoga.` : ''}`,
           dataTable: {
             headers: ['Product', 'Qty', 'Unit Cost', 'Total'],
             rows: plan.items.map((i) => [
@@ -551,7 +554,23 @@ function buildDeterministicResponse(query: string, ctx: AIExecutionContext): { m
               formatINR(i.lineCost),
             ]),
           },
-          followUps: plan.items[0] ? [`Create purchase order for ${plan.items[0].quantity} ${plan.items[0].productName.split(' ')[0]}`] : [],
+          actionPreview: topPick
+            ? {
+                id: `act-${Date.now()}`,
+                actionType: 'create_purchase_order',
+                title: `Restock PO Preview (Budget ${formatINR(budget)})`,
+                productId: topPick.productId,
+                productName: topPick.productName,
+                quantity: topPick.quantity,
+                unitPrice: topPick.unitCost,
+                totalAmount: topPick.lineCost,
+                supplierId: topPred?.preferredSupplierId || ctx.suppliers[0]?.id,
+                supplierName: topPred?.preferredSupplierName || ctx.suppliers[0]?.name || 'Primary Wholesale Supplier',
+                status: 'pending',
+                summary: `PO for ${topPick.quantity} × ${topPick.productName} @ ${formatINR(topPick.unitCost)} = ${formatINR(topPick.lineCost)}`,
+              }
+            : undefined,
+          followUps: topPick ? [`Restock ${topPick.quantity} ${topPick.productName.split(' ')[0]}`, 'Next week kaunsa product khatam ho sakta hai?'] : [],
         },
       };
     }
@@ -592,6 +611,10 @@ function buildDeterministicResponse(query: string, ctx: AIExecutionContext): { m
     }
 
     case 'profit_analysis': {
+      const bestMargin = profitIntel.highMargin[0];
+      const topProfitText = bestMargin
+        ? ` Sabse profitable high-margin product ${bestMargin.name.split(' (')[0]} hai (${bestMargin.marginPct}% margin, ${formatINR(bestMargin.unitMargin)}/unit profit).`
+        : '';
       return {
         message: {
           id,
@@ -602,13 +625,13 @@ function buildDeterministicResponse(query: string, ctx: AIExecutionContext): { m
           text:
             ctx.totalRevenue === 0 && ctx.expenses.length === 0
               ? 'Abhi tak koi sales ya expenses record nahi hue hain. Sales aur expenses add karne par Net Profit aur Margin automatically calculate honge.'
-              : `Aapka total Net Profit ${formatINR(ctx.netProfit)} hai (${profitIntel.profitMarginPct}% margin). Gross Profit = ${formatINR(profitIntel.grossProfit)} minus Operating Expenses ${formatINR(profitIntel.operatingExpenses)}.`,
+              : `Aapka total Net Profit ${formatINR(ctx.netProfit)} hai (${profitIntel.profitMarginPct}% margin). Gross Profit = ${formatINR(profitIntel.grossProfit)} minus Operating Expenses ${formatINR(profitIntel.operatingExpenses)}.${topProfitText}`,
           metrics: [
             { label: 'Gross Profit', value: formatINR(profitIntel.grossProfit) },
             { label: 'Operating Expenses', value: formatINR(profitIntel.operatingExpenses) },
             { label: 'Net Profit', value: formatINR(ctx.netProfit) },
           ],
-          followUps: ['Expenses ka breakdown dikhao', 'High-margin products kaunse hain?'],
+          followUps: ['Expenses ka breakdown dikhao', 'Customers ke liye Hindi promotional message banao'],
         },
       };
     }
@@ -728,10 +751,17 @@ function buildDeterministicResponse(query: string, ctx: AIExecutionContext): { m
           },
         };
       }
+      const promoLang = /\bhindi\b|हिंदी/i.test(query)
+        ? 'Hindi'
+        : /\benglish\b/i.test(query)
+        ? 'English'
+        : /\bhinglish\b/i.test(query)
+        ? 'Hinglish'
+        : lang;
       const text =
-        lang === 'Hindi'
+        promoLang === 'Hindi'
           ? `नमस्ते! ${ctx.shop.shopName} पर ताज़ा स्टॉक उपलब्ध है! हमारे लोकप्रिय ${targetProd.name} की कीमत केवल ${formatINR(targetProd.sellingPrice)} है (अभी ${targetProd.stock} ${targetProd.unit} स्टॉक में उपलब्ध)। 1 किमी के भीतर तेज़ डिलीवरी के लिए अभी WhatsApp पर ऑर्डर करें!`
-          : lang === 'English'
+          : promoLang === 'English'
           ? `Hello from ${ctx.shop.shopName}! Fresh stock of ${targetProd.name} is available at ${formatINR(targetProd.sellingPrice)} (${targetProd.stock} ${targetProd.unit}s in stock). Reply on WhatsApp for fast neighbourhood delivery!`
           : `Namaste! ${ctx.shop.shopName} par fresh ${targetProd.name} sirf ${formatINR(targetProd.sellingPrice)} mein available hai! Ghar baithe order karne ke liye WhatsApp par reply karein (1 km ke andar quick delivery).`;
 

@@ -35,35 +35,147 @@ const REPORT_TYPES = [
 const PIE_COLORS = ['#059669', '#0284C7', '#D97706', '#7C3AED', '#DC2626', '#0D9488'];
 
 export const ReportsAnalyticsPage: React.FC = () => {
-  const { products, categories, customers, expenses, kpis, analytics } = useDukaan();
+  const { products, categories, orders, customers, expenses, isDemoMode } = useDukaan();
   const { showToast } = useToast();
-  const { salesAnalysis, revenueTrend, monthlyFinance } = analytics;
 
   const [reportType, setReportType] = useState<(typeof REPORT_TYPES)[number]>('Daily Sales Report');
   const [dateRange, setDateRange] = useState('Last 30 Days');
   const [categoryFilter, setCategoryFilter] = useState('All');
   const [paymentFilter, setPaymentFilter] = useState('All');
 
-  const categoryData = useMemo(() => {
-    return categories.map((cat) => {
-      const catProds = products.filter((p) => !p.archived && p.category === cat.name);
-      const rev = catProds.reduce((s, p) => s + p.soldThisMonth * p.sellingPrice, 0);
-      return { name: cat.name, revenue: rev, count: catProds.length };
+  const filteredOrders = useMemo(() => {
+    const todayIso = new Date().toISOString().slice(0, 10);
+    return orders.filter((o) => {
+      if (o.orderStatus === 'Cancelled') return false;
+      const day = o.date.slice(0, 10);
+      if (dateRange === 'Today (04 Dec 2026)' && day !== '2026-12-04' && day !== todayIso) return false;
+      if (dateRange === 'Last 7 Days' && day < '2026-11-28') return false;
+      if (dateRange === 'Last 30 Days' && day < '2026-11-05') return false;
+      if (paymentFilter !== 'All' && !o.paymentMethod.toLowerCase().includes(paymentFilter.toLowerCase())) return false;
+      if (categoryFilter !== 'All') {
+        const hasCat = o.items.some((it) => products.find((p) => p.id === it.productId)?.category === categoryFilter);
+        if (!hasCat) return false;
+      }
+      return true;
     });
-  }, [categories, products]);
+  }, [orders, dateRange, paymentFilter, categoryFilter, products]);
+
+  const filteredTrend = useMemo(() => {
+    const dayMap = new Map<string, { revenue: number; profit: number }>();
+    for (const ord of [...filteredOrders].reverse()) {
+      const dayKey = ord.date.slice(0, 10);
+      const ordCost = ord.items.reduce((s, item) => {
+        const prod = products.find((p) => p.id === item.productId);
+        return s + (prod ? prod.purchasePrice : item.price * 0.8) * item.quantity;
+      }, 0);
+      const curr = dayMap.get(dayKey) ?? { revenue: 0, profit: 0 };
+      curr.revenue += ord.total;
+      curr.profit += Math.round(ord.total - ordCost);
+      dayMap.set(dayKey, curr);
+    }
+    return Array.from(dayMap.entries())
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([day, val]) => ({ day: day.slice(5), ...val }));
+  }, [filteredOrders, products]);
+
+  const filteredMonthly = useMemo(() => {
+    const monthMap = new Map<string, { month: string; revenue: number; expenses: number }>();
+    for (const ord of filteredOrders) {
+      const mk = ord.date.slice(0, 7);
+      const curr = monthMap.get(mk) ?? { month: mk, revenue: 0, expenses: 0 };
+      curr.revenue += ord.total;
+      monthMap.set(mk, curr);
+    }
+    for (const exp of expenses) {
+      const mk = exp.date.slice(0, 7);
+      if (monthMap.has(mk)) {
+        monthMap.get(mk)!.expenses += exp.amount;
+      }
+    }
+    return Array.from(monthMap.values()).sort((a, b) => a.month.localeCompare(b.month));
+  }, [filteredOrders, expenses]);
+
+  const filteredRevTotal = useMemo(() => filteredOrders.reduce((s, o) => s + o.total, 0), [filteredOrders]);
+  const filteredAov = filteredOrders.length > 0 ? Math.round(filteredRevTotal / filteredOrders.length) : 0;
+  const filteredUnitsSold = useMemo(
+    () => filteredOrders.reduce((s, o) => s + o.items.reduce((is, it) => is + it.quantity, 0), 0),
+    [filteredOrders]
+  );
+
+  const weekendAvg =
+    filteredTrend.length >= 2
+      ? Math.round((filteredTrend[filteredTrend.length - 1].revenue + filteredTrend[filteredTrend.length - 2].revenue) / 2)
+      : 0;
+  const weekdayAvg =
+    filteredTrend.length > 2
+      ? Math.round(filteredTrend.slice(0, -2).reduce((s, d) => s + d.revenue, 0) / (filteredTrend.length - 2))
+      : filteredRevTotal;
+
+  const categoryData = useMemo(() => {
+    const revByCat = new Map<string, number>();
+    for (const ord of filteredOrders) {
+      for (const it of ord.items) {
+        const cat = products.find((p) => p.id === it.productId)?.category || 'Other';
+        if (categoryFilter === 'All' || cat === categoryFilter) {
+          revByCat.set(cat, (revByCat.get(cat) || 0) + it.total);
+        }
+      }
+    }
+    return categories
+      .filter((c) => categoryFilter === 'All' || c.name === categoryFilter)
+      .map((cat) => {
+        const catProds = products.filter((p) => !p.archived && p.category === cat.name);
+        return { name: cat.name, revenue: revByCat.get(cat.name) ?? 0, count: catProds.length };
+      });
+  }, [categories, products, filteredOrders, categoryFilter]);
 
   const topProducts = useMemo(() => {
+    const qtyMap = new Map<string, { sold: number; rev: number }>();
+    for (const ord of filteredOrders) {
+      for (const it of ord.items) {
+        const prev = qtyMap.get(it.productId) ?? { sold: 0, rev: 0 };
+        qtyMap.set(it.productId, { sold: prev.sold + it.quantity, rev: prev.rev + it.total });
+      }
+    }
     return [...products]
       .filter((p) => !p.archived && (categoryFilter === 'All' || p.category === categoryFilter))
-      .sort((a, b) => b.soldThisMonth * b.sellingPrice - a.soldThisMonth * a.sellingPrice)
+      .map((p) => {
+        const scoped = qtyMap.get(p.id);
+        return {
+          ...p,
+          scopedSold: scoped?.sold ?? 0,
+          scopedRev: scoped?.rev ?? 0,
+        };
+      })
+      .sort((a, b) => b.scopedRev - a.scopedRev || b.soldThisMonth - a.soldThisMonth)
       .slice(0, 6);
-  }, [products, categoryFilter]);
+  }, [products, categoryFilter, filteredOrders]);
+
+  const filteredInsights = useMemo(() => {
+    if (filteredOrders.length === 0) {
+      return [
+        `No orders match the current filters (${dateRange}, ${categoryFilter}, ${paymentFilter}).`,
+        'Switch Date Range or clear Category / Payment filters to inspect store history.',
+        'All report metrics derive strictly from your stored sales orders.',
+      ];
+    }
+    const leader = topProducts[0];
+    return [
+      leader
+        ? `${leader.name.split(' (')[0]} leads filtered revenue (${formatINR(leader.scopedRev)} across ${leader.scopedSold} units).`
+        : `${filteredOrders.length} orders recorded in ${dateRange}.`,
+      filteredTrend.length > 2
+        ? `Recent days average ${formatINR(weekendAvg)} vs ${formatINR(weekdayAvg)} on earlier days in ${dateRange}.`
+        : `${filteredOrders.length} order(s) totaling ${formatINR(filteredRevTotal)} in ${dateRange}.`,
+      `Average order value is ${formatINR(filteredAov)} (${paymentFilter === 'All' ? 'all payment methods' : paymentFilter}).`,
+    ];
+  }, [filteredOrders.length, topProducts, filteredTrend.length, weekendAvg, weekdayAvg, dateRange, filteredRevTotal, filteredAov, categoryFilter, paymentFilter]);
 
   const handleExportCSV = () => {
     downloadCSV(
       `dukaanos-${reportType.toLowerCase().replace(/\s+/g, '-')}.csv`,
-      ['Product', 'Category', 'Units Sold', 'Revenue'],
-      topProducts.map((p) => [p.name, p.category, p.soldThisMonth, p.soldThisMonth * p.sellingPrice])
+      ['Product', 'Category', 'Units Sold (Filtered)', 'Revenue (INR)'],
+      topProducts.map((p) => [p.name, p.category, p.scopedSold, p.scopedRev])
     );
     showToast(`${reportType} exported as CSV`, { type: 'success' });
   };
@@ -82,10 +194,10 @@ export const ReportsAnalyticsPage: React.FC = () => {
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() => showToast(`Simulated PDF generated for ${reportType}`, { type: 'info' })}
+                onClick={() => window.print()}
                 icon={<FileText className="h-3.5 w-3.5" />}
               >
-                Download PDF
+                Save PDF
               </Button>
               <Button size="sm" variant="secondary" onClick={() => window.print()} icon={<Printer className="h-3.5 w-3.5" />}>
                 Print Report
@@ -100,16 +212,16 @@ export const ReportsAnalyticsPage: React.FC = () => {
         <div className="flex items-center justify-between flex-wrap gap-2">
           <h2 className="text-sm font-bold text-brand flex items-center gap-2">
             <Sparkles className="h-4 w-4" />
-            AI Sales Intelligence Summary (DEMO DATA)
+            AI Sales Intelligence Summary ({isDemoMode ? 'DEMO DATA' : 'LIVE STORE DATA'})
           </h2>
           <div className="flex gap-2 text-xs">
-            <Badge variant="success">Monthly: {formatINR(kpis.totalRevenue)}</Badge>
-            <Badge variant="info">AOV: {formatINR(salesAnalysis.aov)}</Badge>
-            <Badge variant="neutral">{salesAnalysis.totalUnitsSold} Units Sold</Badge>
+            <Badge variant="success">Filtered Revenue: {formatINR(filteredRevTotal)}</Badge>
+            <Badge variant="info">AOV: {formatINR(filteredAov)}</Badge>
+            <Badge variant="neutral">{filteredUnitsSold} Units Sold</Badge>
           </div>
         </div>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
-          {salesAnalysis.insights.map((text, idx) => (
+          {filteredInsights.map((text, idx) => (
             <div key={idx} className="rounded-xl border border-line bg-surface-card p-3 text-ink-primary leading-relaxed">
               {text}
             </div>
@@ -188,7 +300,7 @@ export const ReportsAnalyticsPage: React.FC = () => {
         <div>
           <h2 className="text-lg font-bold text-ink-primary">{reportType}</h2>
           <p className="text-xs text-ink-secondary">
-            Range: {dateRange} • Category: {categoryFilter} • Payment: {paymentFilter} • Weekend Avg: {formatINR(salesAnalysis.weekendAvg)} vs Earlier Avg: {formatINR(salesAnalysis.weekdayAvg)}
+            Range: {dateRange} • Category: {categoryFilter} • Payment: {paymentFilter} • Recent Avg: {formatINR(weekendAvg)} vs Earlier Avg: {formatINR(weekdayAvg)}
           </p>
         </div>
         <Badge variant="success">Consistent Store Dataset</Badge>
@@ -199,13 +311,13 @@ export const ReportsAnalyticsPage: React.FC = () => {
         <Card className="lg:col-span-6">
           <h3 className="text-sm font-semibold text-ink-primary mb-3">Sales & Profit Trajectory</h3>
           <div className="h-64 w-full">
-            {revenueTrend.length === 0 ? (
+            {filteredTrend.length === 0 ? (
               <div className="h-full flex items-center justify-center text-xs text-ink-secondary border border-dashed border-line rounded-xl">
-                Record sales to visualize daily revenue & profit.
+                Record sales or adjust filters to visualize daily revenue & profit.
               </div>
             ) : (
               <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={revenueTrend}>
+                <LineChart data={filteredTrend}>
                   <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
                   <XAxis dataKey="day" tick={{ fontSize: 11, fill: 'var(--text-secondary)' }} axisLine={false} tickLine={false} />
                   <YAxis tick={{ fontSize: 11, fill: 'var(--text-secondary)' }} axisLine={false} tickLine={false} />
@@ -221,13 +333,13 @@ export const ReportsAnalyticsPage: React.FC = () => {
         <Card className="lg:col-span-6">
           <h3 className="text-sm font-semibold text-ink-primary mb-3">Monthly Comparison</h3>
           <div className="h-64 w-full">
-            {monthlyFinance.length === 0 ? (
+            {filteredMonthly.length === 0 ? (
               <div className="h-full flex items-center justify-center text-xs text-ink-secondary border border-dashed border-line rounded-xl">
                 Add sales and expenses to view monthly comparison.
               </div>
             ) : (
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={monthlyFinance}>
+                <BarChart data={filteredMonthly}>
                   <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
                   <XAxis dataKey="month" tick={{ fontSize: 11, fill: 'var(--text-secondary)' }} axisLine={false} tickLine={false} />
                   <YAxis tick={{ fontSize: 11, fill: 'var(--text-secondary)' }} axisLine={false} tickLine={false} />
@@ -291,9 +403,9 @@ export const ReportsAnalyticsPage: React.FC = () => {
                     <td className="px-4 py-3 text-xs font-bold text-ink-secondary">#{idx + 1}</td>
                     <td className="px-4 py-3 font-medium text-ink-primary">{p.name}</td>
                     <td className="px-4 py-3 text-xs text-ink-secondary">{p.category}</td>
-                    <td className="px-4 py-3 text-ink-primary">{p.soldThisMonth}</td>
+                    <td className="px-4 py-3 text-ink-primary">{p.scopedSold}</td>
                     <td className="px-4 py-3 text-right font-semibold text-brand">
-                      {formatINR(p.soldThisMonth * p.sellingPrice)}
+                      {formatINR(p.scopedRev)}
                     </td>
                   </tr>
                 ))}

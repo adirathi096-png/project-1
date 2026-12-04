@@ -34,7 +34,9 @@ import { formatINR } from '@/utils/format';
 
 export const DashboardPage: React.FC = () => {
   const navigate = useNavigate();
-  const { kpis, products, orders, shop, analytics } = useDukaan();
+  const { kpis, products, orders, shop, user, analytics, isDemoMode, dateRange } = useDukaan();
+  const hour = new Date().getHours();
+  const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
 
   const { stockPredictions, profitIntel, salesAnalysis, healthScore, intelligentAlerts, revenueTrend, monthlyFinance } = analytics;
   const highRiskPredictions = stockPredictions.filter((p) => p.riskLevel === 'high' || p.riskLevel === 'medium');
@@ -88,10 +90,18 @@ export const DashboardPage: React.FC = () => {
       <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
         <div>
           <div className="flex items-center gap-2 flex-wrap">
-            <h1 className="text-2xl font-bold tracking-tight text-ink-primary">Good morning, Shop Owner</h1>
+            <h1 className="text-2xl font-bold tracking-tight text-ink-primary">{greeting}, {user.name}</h1>
             <Badge variant="neutral" className="text-[11px]">
               {shop.shopName}
             </Badge>
+            <Badge variant="info" className="text-[11px]">
+              {dateRange}
+            </Badge>
+            {isDemoMode && (
+              <Badge variant="warning" className="text-[11px]">
+                Sample Demo Data
+              </Badge>
+            )}
           </div>
           <p className="text-sm text-ink-secondary mt-1">
             {kpis.totalOrders > 0 || products.length > 0

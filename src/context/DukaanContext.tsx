@@ -56,6 +56,26 @@ import {
   INITIAL_USER,
 } from '@/data/mockData';
 import {
+  INITIAL_ADJUSTMENTS as DEMO_ADJUSTMENTS,
+  INITIAL_AI_PREFS as DEMO_AI_PREFS,
+  INITIAL_AUDIT_LOGS as DEMO_AUDIT_LOGS,
+  INITIAL_CATEGORIES as DEMO_CATEGORIES,
+  INITIAL_CHAT_THREADS as DEMO_CHAT_THREADS,
+  INITIAL_CUSTOMERS as DEMO_CUSTOMERS,
+  INITIAL_EXPENSES as DEMO_EXPENSES,
+  INITIAL_INVOICES as DEMO_INVOICES,
+  INITIAL_NOTIFICATIONS as DEMO_NOTIFICATIONS,
+  INITIAL_NOTIF_PREFS as DEMO_NOTIF_PREFS,
+  INITIAL_ORDERS as DEMO_ORDERS,
+  INITIAL_PREFS as DEMO_PREFS,
+  INITIAL_PRODUCTS as DEMO_PRODUCTS,
+  INITIAL_PURCHASE_ORDERS as DEMO_PURCHASE_ORDERS,
+  INITIAL_RETURNS as DEMO_RETURNS,
+  INITIAL_SHOP as DEMO_SHOP,
+  INITIAL_SUPPLIERS as DEMO_SUPPLIERS,
+  INITIAL_USER as DEMO_USER,
+} from '@/data/testFixtures';
+import {
   BusinessHealthScore,
   computeBusinessHealthScore,
   computeCustomerIntelligence,
@@ -98,7 +118,47 @@ interface DukaanState {
 
 const STORAGE_KEY = 'dukaanos_store_v4';
 const LOCAL_AUTH_KEY = 'dukaanos_local_auth_v1';
+const DEMO_MODE_KEY = 'dukaanos_demo_mode_v1';
 const LEGACY_KEYS = ['dukaanos_demo_state_v1', 'dukaanos_demo_state_v2', 'dukaanos_user_state_v3'];
+
+export type DashboardDateRange =
+  | 'Today (04 Dec 2026)'
+  | 'Last 7 Days'
+  | 'This Month (Dec 2026)'
+  | 'Last 30 Days';
+
+function filterDateStrByRange(isoDate: string, range: DashboardDateRange): boolean {
+  const day = isoDate.slice(0, 10);
+  if (range === 'Today (04 Dec 2026)') {
+    const today = new Date().toISOString().slice(0, 10);
+    return day === '2026-12-04' || day === today;
+  }
+  if (range === 'Last 7 Days') return day >= '2026-11-28';
+  if (range === 'This Month (Dec 2026)') return day >= '2026-12-01';
+  return true;
+}
+
+const DEMO_STATE: DukaanState = {
+  products: DEMO_PRODUCTS,
+  categories: DEMO_CATEGORIES,
+  adjustments: DEMO_ADJUSTMENTS,
+  orders: DEMO_ORDERS,
+  returns: DEMO_RETURNS,
+  invoices: DEMO_INVOICES,
+  customers: DEMO_CUSTOMERS,
+  suppliers: DEMO_SUPPLIERS,
+  purchaseOrders: DEMO_PURCHASE_ORDERS,
+  expenses: DEMO_EXPENSES,
+  notifications: DEMO_NOTIFICATIONS,
+  chatThreads: DEMO_CHAT_THREADS,
+  auditLogs: DEMO_AUDIT_LOGS,
+  user: DEMO_USER,
+  shop: DEMO_SHOP,
+  businessPrefs: DEMO_PREFS,
+  aiPrefs: DEMO_AI_PREFS,
+  notifPrefs: DEMO_NOTIF_PREFS,
+  onboardingCompleted: true,
+};
 
 const DEFAULT_STATE: DukaanState = {
   products: INITIAL_PRODUCTS,
@@ -220,6 +280,11 @@ interface DukaanContextValue extends DukaanState {
   authUser: AuthUserSummary | null;
   authChecked: boolean;
   isAuthenticated: boolean;
+  isDemoMode: boolean;
+  dateRange: DashboardDateRange;
+  setDateRange: (range: DashboardDateRange) => void;
+  enterDemoMode: () => void;
+  exitDemoMode: () => void;
   loginLocal: (email: string, name?: string) => void;
   logout: () => Promise<void>;
 }
@@ -255,7 +320,16 @@ export const DukaanProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     }
   });
 
-  const isAuthenticated = isSupabaseConfigured ? Boolean(authUser) : localSignedIn;
+  const [isDemoMode, setIsDemoMode] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(DEMO_MODE_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
+  const [dateRange, setDateRange] = useState<DashboardDateRange>('Last 30 Days');
+
+  const isAuthenticated = isDemoMode || (isSupabaseConfigured ? Boolean(authUser) : localSignedIn);
   const activeStoreId = authUser?.id || SUPABASE_STORE_ID;
 
   const [supabaseStatus, setSupabaseStatus] = useState<{
@@ -297,9 +371,9 @@ export const DukaanProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     };
   }, []);
 
-  // Hydrate from Supabase whenever authenticated user resolves
+  // Hydrate from Supabase whenever authenticated user resolves (skip in local Demo Mode)
   useEffect(() => {
-    if (!isSupabaseConfigured || !authChecked || !authUser) {
+    if (!isSupabaseConfigured || !authChecked || !authUser || isDemoMode) {
       remoteHydratedRef.current = false;
       return;
     }
@@ -363,7 +437,7 @@ export const DukaanProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     return () => {
       cancelled = true;
     };
-  }, [authChecked, authUser?.id]);
+  }, [authChecked, authUser?.id, isDemoMode]);
 
   useEffect(() => {
     try {
@@ -371,7 +445,7 @@ export const DukaanProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     } catch {
       // ignore
     }
-    if (!isSupabaseConfigured || !authUser || !remoteHydratedRef.current) return;
+    if (!isSupabaseConfigured || !authUser || isDemoMode || !remoteHydratedRef.current) return;
     const timer = setTimeout(() => {
       setSupabaseStatus((s) => ({ ...s, syncing: true }));
       saveStoreToSupabase(state, activeStoreId, {
@@ -405,12 +479,36 @@ export const DukaanProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     return res.ok;
   };
 
+  const enterDemoMode = () => {
+    try {
+      localStorage.setItem(DEMO_MODE_KEY, '1');
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(DEMO_STATE));
+    } catch {
+      // ignore
+    }
+    setIsDemoMode(true);
+    setState(DEMO_STATE);
+  };
+
+  const exitDemoMode = () => {
+    try {
+      localStorage.removeItem(DEMO_MODE_KEY);
+      localStorage.removeItem(STORAGE_KEY);
+    } catch {
+      // ignore
+    }
+    setIsDemoMode(false);
+    setState(DEFAULT_STATE);
+  };
+
   const loginLocal = (email: string, name?: string) => {
     try {
+      localStorage.removeItem(DEMO_MODE_KEY);
       localStorage.setItem(LOCAL_AUTH_KEY, '1');
     } catch {
       // ignore
     }
+    setIsDemoMode(false);
     setLocalSignedIn(true);
     setState((prev) => ({
       ...prev,
@@ -425,11 +523,13 @@ export const DukaanProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const logout = async () => {
     await signOutFromSupabase();
     try {
+      localStorage.removeItem(DEMO_MODE_KEY);
       localStorage.removeItem(LOCAL_AUTH_KEY);
       localStorage.removeItem(STORAGE_KEY);
     } catch {
       // ignore
     }
+    setIsDemoMode(false);
     setLocalSignedIn(false);
     setAuthUser(null);
     setState(DEFAULT_STATE);
@@ -444,7 +544,9 @@ export const DukaanProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       activeProducts.length > 0 ? Math.round((healthyCount / activeProducts.length) * 100) : 0;
     const inventoryValue = activeProducts.reduce((sum, p) => sum + p.stock * p.purchasePrice, 0);
 
-    const validOrders = state.orders.filter((o) => o.orderStatus !== 'Cancelled');
+    const validOrders = state.orders.filter(
+      (o) => o.orderStatus !== 'Cancelled' && filterDateStrByRange(o.date, dateRange)
+    );
     const totalRevenue = validOrders.reduce((s, o) => s + o.total, 0);
     const totalOrders = validOrders.length;
 
@@ -457,7 +559,8 @@ export const DukaanProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       return orderSum + itemsCost;
     }, 0);
 
-    const totalExpenses = state.expenses.reduce((s, e) => s + e.amount, 0);
+    const scopedExpenses = state.expenses.filter((e) => filterDateStrByRange(e.date, dateRange));
+    const totalExpenses = scopedExpenses.reduce((s, e) => s + e.amount, 0);
     const netProfit = Math.round(totalRevenue - cogs - totalExpenses);
     const pendingReceivables = state.customers.reduce((s, c) => s + c.outstandingBalance, 0);
 
@@ -472,11 +575,14 @@ export const DukaanProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       totalExpenses,
       pendingReceivables,
     };
-  }, [state.products, state.orders, state.expenses, state.customers]);
+  }, [state.products, state.orders, state.expenses, state.customers, dateRange]);
 
   const analytics = useMemo(() => {
-    // Build dynamic trend series strictly from user-entered orders & expenses
-    const validOrders = state.orders.filter((o) => o.orderStatus !== 'Cancelled');
+    // Build dynamic trend series strictly from user-entered orders & expenses filtered by global dateRange
+    const validOrders = state.orders.filter(
+      (o) => o.orderStatus !== 'Cancelled' && filterDateStrByRange(o.date, dateRange)
+    );
+    const scopedExpenses = state.expenses.filter((e) => filterDateStrByRange(e.date, dateRange));
     const dayMap = new Map<string, { revenue: number; profit: number; expenses: number }>();
 
     for (const ord of [...validOrders].reverse()) {
@@ -491,7 +597,7 @@ export const DukaanProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       dayMap.set(dayKey, curr);
     }
 
-    for (const exp of state.expenses) {
+    for (const exp of scopedExpenses) {
       const dayKey = exp.date.slice(0, 10);
       const curr = dayMap.get(dayKey) ?? { revenue: 0, profit: 0, expenses: 0 };
       curr.expenses += exp.amount;
@@ -547,7 +653,7 @@ export const DukaanProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     const profitIntel = computeProfitIntelligence(
       state.products,
       kpis.totalRevenue,
-      state.expenses,
+      scopedExpenses,
       kpis.netProfit
     );
     const customerIntel = computeCustomerIntelligence(state.customers);
@@ -561,7 +667,7 @@ export const DukaanProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       productsCount: state.products.filter((p) => !p.archived).length,
       ordersCount: kpis.totalOrders,
     });
-    const intelligentAlerts = generateIntelligentAlerts(stockPredictions, state.expenses, state.customers);
+    const intelligentAlerts = generateIntelligentAlerts(stockPredictions, scopedExpenses, state.customers);
     return {
       stockPredictions,
       salesAnalysis,
@@ -573,7 +679,7 @@ export const DukaanProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       monthlyFinance,
       forecastSeries,
     };
-  }, [state.products, state.suppliers, state.orders, state.expenses, state.customers, kpis]);
+  }, [state.products, state.suppliers, state.orders, state.expenses, state.customers, kpis, dateRange]);
 
   const addAuditLog: DukaanContextValue['addAuditLog'] = (entry) => {
     const next: AuditLogEntry = {
@@ -1331,6 +1437,11 @@ export const DukaanProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     setState((prev) => ({ ...prev, notifPrefs: { ...prev.notifPrefs, ...patch } }));
   const completeOnboarding = () => setState((prev) => ({ ...prev, onboardingCompleted: true }));
   const resetDemoData = () => {
+    if (isDemoMode) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(DEMO_STATE));
+      setState(DEMO_STATE);
+      return;
+    }
     localStorage.removeItem(STORAGE_KEY);
     setState(DEFAULT_STATE);
   };
@@ -1383,6 +1494,11 @@ export const DukaanProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         authUser,
         authChecked,
         isAuthenticated,
+        isDemoMode,
+        dateRange,
+        setDateRange,
+        enterDemoMode,
+        exitDemoMode,
         loginLocal,
         logout,
       }}

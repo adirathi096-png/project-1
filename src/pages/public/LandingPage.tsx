@@ -45,7 +45,7 @@ const FAQS = [
 
 export const LandingPage: React.FC = () => {
   const navigate = useNavigate();
-  const { kpis, products, shop, analytics, isAuthenticated } = useDukaan();
+  const { kpis, products, shop, analytics, isAuthenticated, enterDemoMode } = useDukaan();
   const [openFaq, setOpenFaq] = useState<number | null>(0);
   const [heroPrompt, setHeroPrompt] = useState('Aaj meri total sale kitni hui?');
 
@@ -98,14 +98,28 @@ export const LandingPage: React.FC = () => {
                 {isAuthenticated ? 'Open Workspace' : 'Get Started Free'}
               </Button>
               {!isAuthenticated && (
-                <Button
-                  variant="secondary"
-                  size="lg"
-                  onClick={() => navigate('/login')}
-                  className="w-full sm:w-auto"
-                >
-                  Sign In
-                </Button>
+                <>
+                  <Button
+                    variant="secondary"
+                    size="lg"
+                    onClick={() => navigate('/login')}
+                    className="w-full sm:w-auto"
+                  >
+                    Sign In
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="lg"
+                    onClick={() => {
+                      enterDemoMode();
+                      navigate('/app');
+                    }}
+                    icon={<Sparkles className="h-4 w-4 text-brand" />}
+                    className="w-full sm:w-auto"
+                  >
+                    Try Kirana Demo
+                  </Button>
+                </>
               )}
               <Button
                 variant="outline"
@@ -622,6 +636,16 @@ export const LandingPage: React.FC = () => {
                 icon={<Sparkles className="h-4 w-4" />}
               >
                 {isAuthenticated ? 'Open Your Workspace' : 'Create Free Account'}
+              </Button>
+              <Button
+                variant="secondary"
+                size="lg"
+                onClick={() => {
+                  enterDemoMode();
+                  navigate('/app');
+                }}
+              >
+                Launch Kirana Demo (No Login)
               </Button>
               <Button
                 variant="outline"
