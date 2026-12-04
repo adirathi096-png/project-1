@@ -35,7 +35,7 @@ const REPORT_TYPES = [
 const PIE_COLORS = ['#059669', '#0284C7', '#D97706', '#7C3AED', '#DC2626', '#0D9488'];
 
 export const ReportsAnalyticsPage: React.FC = () => {
-  const { products, categories, orders, customers, expenses, isDemoMode } = useDukaan();
+  const { products, categories, orders, customers, expenses } = useDukaan();
   const { showToast } = useToast();
 
   const [reportType, setReportType] = useState<(typeof REPORT_TYPES)[number]>('Daily Sales Report');
@@ -212,7 +212,7 @@ export const ReportsAnalyticsPage: React.FC = () => {
         <div className="flex items-center justify-between flex-wrap gap-2">
           <h2 className="text-sm font-bold text-brand flex items-center gap-2">
             <Sparkles className="h-4 w-4" />
-            AI Sales Intelligence Summary ({isDemoMode ? 'DEMO DATA' : 'LIVE STORE DATA'})
+            AI Sales Intelligence Summary (LIVE STORE DATA)
           </h2>
           <div className="flex gap-2 text-xs">
             <Badge variant="success">Filtered Revenue: {formatINR(filteredRevTotal)}</Badge>

@@ -109,14 +109,6 @@ const RequireAuth: React.FC<{ children: React.ReactElement }> = ({ children }) =
   return children;
 };
 
-const DemoEntry: React.FC = () => {
-  const { enterDemoMode } = useDukaan();
-  React.useEffect(() => {
-    enterDemoMode();
-  }, [enterDemoMode]);
-  return <Navigate to="/app" replace />;
-};
-
 export function App() {
   return (
     <ThemeProvider>
@@ -133,7 +125,6 @@ export function App() {
                 <Route path="/contact" element={<ContactPage />} />
 
                 {/* Authentication Pages (6-10) */}
-                <Route path="/demo" element={<DemoEntry />} />
                 <Route path="/login" element={<LoginPage />} />
                 <Route path="/signup" element={<SignupPage />} />
                 <Route path="/forgot-password" element={<ForgotPasswordPage />} />

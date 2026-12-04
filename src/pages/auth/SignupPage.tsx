@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { CheckCircle2, EyeOff, Sparkles, Store, User } from 'lucide-react';
+import { CheckCircle2, EyeOff, Store, User } from 'lucide-react';
 import { PortalIcon, ProAuthPortal } from '@/components/ui/pro-sign-in-animation';
 import { Button } from '@/components/ui/Primitives';
 import { useDukaan } from '@/context/DukaanContext';
@@ -9,7 +9,7 @@ import { isSupabaseConfigured, signUpWithSupabase } from '@/lib/supabaseClient';
 
 export const SignupPage: React.FC = () => {
   const navigate = useNavigate();
-  const { updateUser, updateShop, loginLocal, enterDemoMode } = useDukaan();
+  const { updateUser, updateShop, loginLocal } = useDukaan();
   const { showToast } = useToast();
 
   const [fullName, setFullName] = useState('');
@@ -241,28 +241,6 @@ export const SignupPage: React.FC = () => {
         >
           {submitting ? 'Creating Account...' : 'Create Free Account'}
           <PortalIcon name="arrow" />
-        </button>
-
-        <div className="or rise">
-          <i />
-          or
-          <i />
-        </div>
-
-        <button
-          type="button"
-          className="soc rise"
-          onClick={() => {
-            enterDemoMode();
-            showToast('Kirana Demo Mode loaded', {
-              type: 'info',
-              description: 'Loaded sample Indian kirana dataset (Sharma Kirana).',
-            });
-            navigate('/app');
-          }}
-        >
-          <Sparkles className="h-4 w-4 text-brand" />
-          Try Kirana Demo (No Signup)
         </button>
 
         <p className="text-center text-xs text-ink-secondary pt-0.5 rise">

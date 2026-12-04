@@ -19,7 +19,7 @@ import { formatIndianDate, formatINR } from '@/utils/format';
 
 export const SalesForecastingPage: React.FC = () => {
   const navigate = useNavigate();
-  const { analytics, createPurchaseOrder, addAuditLog, isDemoMode } = useDukaan();
+  const { analytics, createPurchaseOrder, addAuditLog } = useDukaan();
   const { showToast } = useToast();
 
   const [horizon, setHorizon] = useState<'2w' | '4w' | '8w'>('4w');
@@ -116,7 +116,7 @@ export const SalesForecastingPage: React.FC = () => {
       <div className="rounded-card border border-blue-200 dark:border-blue-800/60 bg-blue-50/70 dark:bg-blue-950/30 p-4 flex items-start gap-3 text-xs text-ink-primary">
         <Info className="h-4 w-4 text-blue-600 dark:text-blue-400 shrink-0 mt-0.5" />
         <p className="leading-relaxed">
-          <strong>Methodology & Limitations ({isDemoMode ? 'DEMO DATA' : 'LIVE STORE DATA'}):</strong> Products with fewer than 7 days of tracked history are flagged{' '}
+          <strong>Methodology & Limitations (LIVE STORE DATA):</strong> Products with fewer than 7 days of tracked history are flagged{' '}
           <strong>Insufficient Data</strong>. Zero-sales items report 0.00/day velocity without division errors. Predictions are estimates, not guarantees.
         </p>
       </div>

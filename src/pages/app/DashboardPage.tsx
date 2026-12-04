@@ -34,7 +34,7 @@ import { formatINR } from '@/utils/format';
 
 export const DashboardPage: React.FC = () => {
   const navigate = useNavigate();
-  const { kpis, products, orders, shop, user, analytics, isDemoMode, dateRange } = useDukaan();
+  const { kpis, products, orders, shop, user, analytics, dateRange } = useDukaan();
   const hour = new Date().getHours();
   const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
 
@@ -97,11 +97,6 @@ export const DashboardPage: React.FC = () => {
             <Badge variant="info" className="text-[11px]">
               {dateRange}
             </Badge>
-            {isDemoMode && (
-              <Badge variant="warning" className="text-[11px]">
-                Sample Demo Data
-              </Badge>
-            )}
           </div>
           <p className="text-sm text-ink-secondary mt-1">
             {kpis.totalOrders > 0 || products.length > 0

@@ -233,7 +233,7 @@ export const ProAuthPortal: React.FC<ProAuthPortalProps> = ({
         <nav>
           <Link to="/">Home</Link>
           <Link to="/features">Features</Link>
-          <Link to="/demo">Try Kirana Demo</Link>
+          <Link to="/pricing">Pricing</Link>
         </nav>
       </footer>
     </div>

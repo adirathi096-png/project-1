@@ -20,7 +20,7 @@ import { downloadCSV, formatINR } from '@/utils/format';
 
 export const ProfitFinancePage: React.FC = () => {
   const navigate = useNavigate();
-  const { products, orders, expenses, isDemoMode } = useDukaan();
+  const { products, orders, expenses } = useDukaan();
   const { showToast } = useToast();
   const [period, setPeriod] = useState('Last 6 Months');
 
@@ -148,8 +148,8 @@ export const ProfitFinancePage: React.FC = () => {
             <Sparkles className="h-4 w-4 text-brand" />
             AI Profit Optimization Recommendations
           </h2>
-          <Badge variant={isDemoMode ? 'info' : 'success'}>
-            {isDemoMode ? 'DEMO DATA • Estimates only' : 'Live Store Estimates'}
+          <Badge variant="success">
+            Live Store Estimates
           </Badge>
         </div>
 

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { EyeOff, Sparkles } from 'lucide-react';
+import { EyeOff } from 'lucide-react';
 import { PortalIcon, ProAuthPortal } from '@/components/ui/pro-sign-in-animation';
 import { useDukaan } from '@/context/DukaanContext';
 import { useToast } from '@/context/ToastContext';
@@ -8,7 +8,7 @@ import { isSupabaseConfigured, signInWithSupabase } from '@/lib/supabaseClient';
 
 export const LoginPage: React.FC = () => {
   const navigate = useNavigate();
-  const { loginLocal, enterDemoMode } = useDukaan();
+  const { loginLocal } = useDukaan();
   const { showToast } = useToast();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -131,28 +131,6 @@ export const LoginPage: React.FC = () => {
         >
           {submitting ? 'Signing in...' : 'Sign in'}
           <PortalIcon name="arrow" />
-        </button>
-
-        <div className="or rise">
-          <i />
-          or
-          <i />
-        </div>
-
-        <button
-          type="button"
-          className="soc rise"
-          onClick={() => {
-            enterDemoMode();
-            showToast('Kirana Demo Mode loaded', {
-              type: 'info',
-              description: 'Loaded sample Indian kirana dataset (Sharma Kirana). Reset or exit anytime.',
-            });
-            navigate('/app');
-          }}
-        >
-          <Sparkles className="h-4 w-4 text-brand" />
-          Launch Kirana Demo (No Login)
         </button>
 
         <p className="text-center text-xs text-ink-secondary pt-1 rise">
