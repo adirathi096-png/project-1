@@ -287,31 +287,37 @@ export const LandingPage: React.FC = () => {
                 icon: Bot,
                 title: 'AI Business Assistant',
                 desc: 'Ask questions in English or Hinglish, trigger voice commands, and confirm transactions safely.',
+                cta: 'Explore AI Business Assistant',
               },
               {
                 icon: Package,
                 title: 'Smart Inventory Control',
                 desc: 'Track stock levels, SKUs, purchase vs selling prices, and instant low-stock reorder alerts.',
+                cta: 'Explore Smart Inventory Control',
               },
               {
                 icon: Receipt,
                 title: 'GST Billing & Invoices',
                 desc: 'Create professional itemized bills, apply discounts, track paid/unpaid status, and print receipts.',
+                cta: 'Explore GST Billing & Invoices',
               },
               {
                 icon: Users,
                 title: 'Customer & Udhaar Ledger',
                 desc: 'Maintain customer purchase histories, phone contacts, and pending credit balances cleanly.',
+                cta: 'Explore Customer & Udhaar Ledger',
               },
               {
                 icon: TrendingUp,
                 title: 'Profit & Expense Clarity',
                 desc: 'Separate revenue from COGS and operating expenses like rent, electricity, and staff salaries.',
+                cta: 'Explore Profit & Expense Clarity',
               },
               {
                 icon: Sparkles,
                 title: 'AI Marketing Studio',
                 desc: 'Generate festival WhatsApp offers and product promos in English, Hindi, and Hinglish.',
+                cta: 'Explore AI Marketing Studio',
               },
             ].map((cap) => (
               <Card key={cap.title} className="flex flex-col justify-between space-y-4">
@@ -323,7 +329,7 @@ export const LandingPage: React.FC = () => {
                   <p className="text-sm text-ink-secondary mt-1.5 leading-relaxed">{cap.desc}</p>
                 </div>
                 <Link to="/features" className="text-xs font-semibold text-brand hover:underline inline-flex items-center gap-1">
-                  Learn more <ArrowRight className="h-3 w-3" />
+                  {cap.cta} <ArrowRight className="h-3 w-3" />
                 </Link>
               </Card>
             ))}
