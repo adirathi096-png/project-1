@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { PublicLayout } from '@/components/layout/PublicLayout';
 import { Badge, Button, Card } from '@/components/ui/Primitives';
+import { useDukaan } from '@/context/DukaanContext';
 
 const FEATURE_GROUPS = [
   {
@@ -85,6 +86,7 @@ const FEATURE_GROUPS = [
 
 export const FeaturesPage: React.FC = () => {
   const navigate = useNavigate();
+  const { isAuthenticated } = useDukaan();
 
   return (
     <PublicLayout>
@@ -132,7 +134,9 @@ export const FeaturesPage: React.FC = () => {
               </p>
             </div>
             <div className="flex gap-3">
-              <Button onClick={() => navigate('/app')}>Open Dashboard</Button>
+              <Button onClick={() => navigate(isAuthenticated ? '/app' : '/signup')}>
+                {isAuthenticated ? 'Open Dashboard' : 'Get Started Free'}
+              </Button>
               <Button variant="outline" onClick={() => navigate('/pricing')}>View Pricing</Button>
             </div>
           </div>

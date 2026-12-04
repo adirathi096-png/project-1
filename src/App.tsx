@@ -2,7 +2,7 @@ import React, { Suspense, lazy } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { ThemeProvider } from '@/context/ThemeContext';
 import { ToastProvider } from '@/context/ToastContext';
-import { DukaanProvider } from '@/context/DukaanContext';
+import { DukaanProvider, useDukaan } from '@/context/DukaanContext';
 import { AppShell } from '@/components/layout/AppShell';
 
 // Helper for named-export lazy loading
@@ -102,6 +102,13 @@ const RouteFallback: React.FC = () => (
   </div>
 );
 
+const RequireAuth: React.FC<{ children: React.ReactElement }> = ({ children }) => {
+  const { authChecked, isAuthenticated } = useDukaan();
+  if (!authChecked) return <RouteFallback />;
+  if (!isAuthenticated) return <Navigate to="/login" replace />;
+  return children;
+};
+
 export function App() {
   return (
     <ThemeProvider>
@@ -125,13 +132,13 @@ export function App() {
                 <Route path="/verify-email" element={<EmailVerificationPage />} />
 
                 {/* Onboarding (11-14) */}
-                <Route path="/onboarding" element={<OnboardingWizard initialStep={1} />} />
-                <Route path="/onboarding/shop-profile" element={<OnboardingWizard initialStep={2} />} />
-                <Route path="/onboarding/initial-inventory" element={<OnboardingWizard initialStep={4} />} />
-                <Route path="/onboarding/ai-intro" element={<OnboardingWizard initialStep={5} />} />
+                <Route path="/onboarding" element={<RequireAuth><OnboardingWizard initialStep={1} /></RequireAuth>} />
+                <Route path="/onboarding/shop-profile" element={<RequireAuth><OnboardingWizard initialStep={2} /></RequireAuth>} />
+                <Route path="/onboarding/initial-inventory" element={<RequireAuth><OnboardingWizard initialStep={4} /></RequireAuth>} />
+                <Route path="/onboarding/ai-intro" element={<RequireAuth><OnboardingWizard initialStep={5} /></RequireAuth>} />
 
                 {/* Authenticated Application (15-52) */}
-                <Route path="/app" element={<AppShell />}>
+                <Route path="/app" element={<RequireAuth><AppShell /></RequireAuth>}>
                   <Route index element={<DashboardPage />} />
                   <Route path="assistant" element={<AIAssistantPage />} />
 

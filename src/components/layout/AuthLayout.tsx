@@ -1,5 +1,5 @@
 import React from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { Bot, CheckCircle2, Moon, ShieldCheck, Sun, TrendingUp } from 'lucide-react';
 import { BrandLogo } from '@/components/BrandLogo';
 import { useTheme } from '@/context/ThemeContext';
@@ -14,7 +14,9 @@ interface AuthLayoutProps {
 
 export const AuthLayout: React.FC<AuthLayoutProps> = ({ title, subtitle, children }) => {
   const { resolvedTheme, toggleTheme } = useTheme();
-  const { shop, kpis } = useDukaan();
+  const { shop, kpis, isAuthenticated } = useDukaan();
+  const location = useLocation();
+  const showAuthTabs = location.pathname === '/login' || location.pathname === '/signup';
 
   return (
     <div className="min-h-screen grid grid-cols-1 lg:grid-cols-2 bg-surface-main text-ink-primary">
@@ -35,6 +37,30 @@ export const AuthLayout: React.FC<AuthLayoutProps> = ({ title, subtitle, childre
         </div>
 
         <div className="mx-auto w-full max-w-md py-8">
+          {showAuthTabs && (
+            <div className="mb-6 grid grid-cols-2 gap-1.5 rounded-control border border-line bg-surface-secondary p-1">
+              <Link
+                to="/login"
+                className={`rounded-lg py-2 text-center text-xs font-semibold transition-colors ${
+                  location.pathname === '/login'
+                    ? 'bg-surface-card text-ink-primary shadow-subtle'
+                    : 'text-ink-secondary hover:text-ink-primary'
+                }`}
+              >
+                Sign In
+              </Link>
+              <Link
+                to="/signup"
+                className={`rounded-lg py-2 text-center text-xs font-semibold transition-colors ${
+                  location.pathname === '/signup'
+                    ? 'bg-surface-card text-ink-primary shadow-subtle'
+                    : 'text-ink-secondary hover:text-ink-primary'
+                }`}
+              >
+                Sign Up (New Shop)
+              </Link>
+            </div>
+          )}
           <div className="mb-6">
             <h1 className="text-2xl font-bold tracking-tight text-ink-primary">{title}</h1>
             <p className="text-sm text-ink-secondary mt-1">{subtitle}</p>
@@ -44,9 +70,15 @@ export const AuthLayout: React.FC<AuthLayoutProps> = ({ title, subtitle, childre
 
         <div className="flex items-center justify-between text-xs text-ink-secondary">
           <span>DukaanOS AI Workspace</span>
-          <Link to="/app" className="font-medium text-brand hover:underline">
-            Open Dashboard →
-          </Link>
+          {isAuthenticated ? (
+            <Link to="/app" className="font-medium text-brand hover:underline">
+              Open Workspace →
+            </Link>
+          ) : (
+            <Link to="/" className="font-medium text-brand hover:underline">
+              ← Back to Home
+            </Link>
+          )}
         </div>
       </div>
 

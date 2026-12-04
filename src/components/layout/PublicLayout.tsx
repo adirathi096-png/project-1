@@ -4,6 +4,8 @@ import { Menu, Moon, Sun, X } from 'lucide-react';
 import { BrandLogo } from '@/components/BrandLogo';
 import { Button } from '@/components/ui/Primitives';
 import { useTheme } from '@/context/ThemeContext';
+import { useDukaan } from '@/context/DukaanContext';
+import { useToast } from '@/context/ToastContext';
 import { cn } from '@/utils/format';
 
 const NAV_LINKS = [
@@ -16,8 +18,17 @@ const NAV_LINKS = [
 
 export const PublicLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { resolvedTheme, toggleTheme } = useTheme();
+  const { isAuthenticated, logout } = useDukaan();
+  const { showToast } = useToast();
   const [mobileOpen, setMobileOpen] = useState(false);
   const navigate = useNavigate();
+
+  const handleLogout = async () => {
+    await logout();
+    setMobileOpen(false);
+    showToast('Signed out', { type: 'info' });
+    navigate('/login');
+  };
 
   return (
     <div className="min-h-screen flex flex-col bg-surface-main text-ink-primary">
@@ -69,12 +80,25 @@ export const PublicLayout: React.FC<{ children: React.ReactNode }> = ({ children
             >
               {resolvedTheme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
             </button>
-            <Button variant="ghost" size="sm" onClick={() => navigate('/login')}>
-              Login
-            </Button>
-            <Button variant="primary" size="sm" onClick={() => navigate('/signup')}>
-              Get Started Free
-            </Button>
+            {isAuthenticated ? (
+              <>
+                <Button variant="ghost" size="sm" onClick={handleLogout}>
+                  Logout
+                </Button>
+                <Button variant="primary" size="sm" onClick={() => navigate('/app')}>
+                  Open Workspace
+                </Button>
+              </>
+            ) : (
+              <>
+                <Button variant="ghost" size="sm" onClick={() => navigate('/login')}>
+                  Login
+                </Button>
+                <Button variant="primary" size="sm" onClick={() => navigate('/signup')}>
+                  Get Started Free
+                </Button>
+              </>
+            )}
           </div>
 
           <div className="flex md:hidden items-center gap-2">
@@ -112,12 +136,25 @@ export const PublicLayout: React.FC<{ children: React.ReactNode }> = ({ children
               ))}
             </div>
             <div className="pt-2 border-t border-line grid grid-cols-2 gap-2">
-              <Button variant="outline" size="md" onClick={() => { setMobileOpen(false); navigate('/login'); }}>
-                Login
-              </Button>
-              <Button variant="primary" size="md" onClick={() => { setMobileOpen(false); navigate('/signup'); }}>
-                Get Started
-              </Button>
+              {isAuthenticated ? (
+                <>
+                  <Button variant="outline" size="md" onClick={handleLogout}>
+                    Logout
+                  </Button>
+                  <Button variant="primary" size="md" onClick={() => { setMobileOpen(false); navigate('/app'); }}>
+                    Workspace
+                  </Button>
+                </>
+              ) : (
+                <>
+                  <Button variant="outline" size="md" onClick={() => { setMobileOpen(false); navigate('/login'); }}>
+                    Login
+                  </Button>
+                  <Button variant="primary" size="md" onClick={() => { setMobileOpen(false); navigate('/signup'); }}>
+                    Get Started
+                  </Button>
+                </>
+              )}
             </div>
           </div>
         )}

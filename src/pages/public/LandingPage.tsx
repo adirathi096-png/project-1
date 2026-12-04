@@ -45,7 +45,7 @@ const FAQS = [
 
 export const LandingPage: React.FC = () => {
   const navigate = useNavigate();
-  const { kpis, products, shop, analytics } = useDukaan();
+  const { kpis, products, shop, analytics, isAuthenticated } = useDukaan();
   const [openFaq, setOpenFaq] = useState<number | null>(0);
   const [heroPrompt, setHeroPrompt] = useState('Aaj meri total sale kitni hui?');
 
@@ -91,12 +91,22 @@ export const LandingPage: React.FC = () => {
             <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
               <Button
                 size="lg"
-                onClick={() => navigate('/app')}
+                onClick={() => navigate(isAuthenticated ? '/app' : '/signup')}
                 icon={<ArrowRight className="h-4 w-4" />}
                 className="w-full sm:w-auto"
               >
-                Get Started Free
+                {isAuthenticated ? 'Open Workspace' : 'Get Started Free'}
               </Button>
+              {!isAuthenticated && (
+                <Button
+                  variant="secondary"
+                  size="lg"
+                  onClick={() => navigate('/login')}
+                  className="w-full sm:w-auto"
+                >
+                  Sign In
+                </Button>
+              )}
               <Button
                 variant="outline"
                 size="lg"
@@ -124,8 +134,8 @@ export const LandingPage: React.FC = () => {
                 <div className="rounded-md border border-line bg-surface-main px-3 py-1 text-[11px] text-ink-secondary">
                   {shop.shopName} • Live Workspace
                 </div>
-                <Link to="/app" className="text-xs font-semibold text-brand hover:underline">
-                  Open Live App →
+                <Link to={isAuthenticated ? '/app' : '/login'} className="text-xs font-semibold text-brand hover:underline">
+                  {isAuthenticated ? 'Open Live App →' : 'Sign In / Sign Up →'}
                 </Link>
               </div>
 
@@ -225,8 +235,8 @@ export const LandingPage: React.FC = () => {
                         </button>
                       ))}
                     </div>
-                    <Button size="sm" onClick={() => navigate('/app')}>
-                      Launch Full Workspace
+                    <Button size="sm" onClick={() => navigate(isAuthenticated ? '/app' : '/signup')}>
+                      {isAuthenticated ? 'Launch Full Workspace' : 'Get Started Free'}
                     </Button>
                   </div>
                 </div>
@@ -600,11 +610,19 @@ export const LandingPage: React.FC = () => {
               Launch the interactive DukaanOS AI dashboard now or walk through our 6-step shop onboarding wizard.
             </p>
             <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
-              <Button size="lg" onClick={() => navigate('/app')} icon={<Sparkles className="h-4 w-4" />}>
-                Open Live Demo Dashboard
+              <Button
+                size="lg"
+                onClick={() => navigate(isAuthenticated ? '/app' : '/signup')}
+                icon={<Sparkles className="h-4 w-4" />}
+              >
+                {isAuthenticated ? 'Open Your Workspace' : 'Create Free Account'}
               </Button>
-              <Button variant="outline" size="lg" onClick={() => navigate('/onboarding')}>
-                Try Onboarding Wizard
+              <Button
+                variant="outline"
+                size="lg"
+                onClick={() => navigate(isAuthenticated ? '/onboarding' : '/login')}
+              >
+                {isAuthenticated ? 'Open Onboarding Wizard' : 'Sign In to Existing Store'}
               </Button>
             </div>
           </div>

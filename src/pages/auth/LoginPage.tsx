@@ -3,11 +3,13 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Eye, EyeOff, LogIn } from 'lucide-react';
 import { AuthLayout } from '@/components/layout/AuthLayout';
 import { Button, Input } from '@/components/ui/Primitives';
+import { useDukaan } from '@/context/DukaanContext';
 import { useToast } from '@/context/ToastContext';
 import { isSupabaseConfigured, signInWithSupabase } from '@/lib/supabaseClient';
 
 export const LoginPage: React.FC = () => {
   const navigate = useNavigate();
+  const { loginLocal } = useDukaan();
   const { showToast } = useToast();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -38,6 +40,7 @@ export const LoginPage: React.FC = () => {
       navigate('/app');
       return;
     }
+    loginLocal(email);
     showToast('Welcome back!', {
       type: 'success',
       description: 'Signed in to your DukaanOS AI workspace (local mode).',

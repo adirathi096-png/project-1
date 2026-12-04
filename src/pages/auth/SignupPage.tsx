@@ -9,7 +9,7 @@ import { isSupabaseConfigured, signUpWithSupabase } from '@/lib/supabaseClient';
 
 export const SignupPage: React.FC = () => {
   const navigate = useNavigate();
-  const { updateUser, updateShop } = useDukaan();
+  const { updateUser, updateShop, loginLocal } = useDukaan();
   const { showToast } = useToast();
 
   const [fullName, setFullName] = useState('');
@@ -85,6 +85,7 @@ export const SignupPage: React.FC = () => {
       return;
     }
 
+    loginLocal(email, fullName);
     updateUser({ name: fullName.trim(), email: email.trim(), avatarInitials: initials || 'SO' });
     updateShop({ shopName: shopName.trim() });
 

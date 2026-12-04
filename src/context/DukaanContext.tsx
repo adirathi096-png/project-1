@@ -97,6 +97,7 @@ interface DukaanState {
 }
 
 const STORAGE_KEY = 'dukaanos_store_v4';
+const LOCAL_AUTH_KEY = 'dukaanos_local_auth_v1';
 const LEGACY_KEYS = ['dukaanos_demo_state_v1', 'dukaanos_demo_state_v2', 'dukaanos_user_state_v3'];
 
 const DEFAULT_STATE: DukaanState = {
@@ -217,6 +218,9 @@ interface DukaanContextValue extends DukaanState {
   };
   syncNow: () => Promise<boolean>;
   authUser: AuthUserSummary | null;
+  authChecked: boolean;
+  isAuthenticated: boolean;
+  loginLocal: (email: string, name?: string) => void;
   logout: () => Promise<void>;
 }
 
@@ -243,7 +247,15 @@ export const DukaanProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   const [authUser, setAuthUser] = useState<AuthUserSummary | null>(null);
   const [authChecked, setAuthChecked] = useState(!isSupabaseConfigured);
+  const [localSignedIn, setLocalSignedIn] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(LOCAL_AUTH_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
 
+  const isAuthenticated = isSupabaseConfigured ? Boolean(authUser) : localSignedIn;
   const activeStoreId = authUser?.id || SUPABASE_STORE_ID;
 
   const [supabaseStatus, setSupabaseStatus] = useState<{
@@ -285,13 +297,16 @@ export const DukaanProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     };
   }, []);
 
-  // Hydrate from Supabase whenever auth user / activeStoreId resolves
+  // Hydrate from Supabase whenever authenticated user resolves
   useEffect(() => {
-    if (!isSupabaseConfigured || !authChecked) return;
+    if (!isSupabaseConfigured || !authChecked || !authUser) {
+      remoteHydratedRef.current = false;
+      return;
+    }
     let cancelled = false;
     remoteHydratedRef.current = false;
     setSupabaseStatus((s) => ({ ...s, syncing: true, error: null }));
-    loadStoreFromSupabase<Partial<DukaanState>>(activeStoreId).then(({ data, error }) => {
+    loadStoreFromSupabase<Partial<DukaanState>>(authUser.id).then(({ data, error }) => {
       if (cancelled) return;
       if (error) {
         setSupabaseStatus((s) => ({ ...s, syncing: false, error }));
@@ -302,7 +317,7 @@ export const DukaanProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           user: {
             ...prev.user,
             ...(data.user || {}),
-            ...(authUser?.email ? { email: authUser.email } : {}),
+            email: authUser.email,
           },
           aiPrefs: { ...INITIAL_AI_PREFS, ...(data.aiPrefs || {}) },
         }));
@@ -313,20 +328,34 @@ export const DukaanProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           error: null,
         });
       } else {
-        if (authUser) {
-          setState((prev) => ({
+        setState((prev) => {
+          const resolvedName =
+            (prev.user.name && prev.user.name !== 'Shop Owner' ? prev.user.name : authUser.fullName) ||
+            authUser.email.split('@')[0];
+          const resolvedShop =
+            (prev.shop.shopName && prev.shop.shopName !== 'My Store' ? prev.shop.shopName : authUser.shopName) ||
+            'My Store';
+          const resolvedInitials =
+            resolvedName
+              .trim()
+              .split(/\s+/)
+              .map((s) => s[0]?.toUpperCase())
+              .slice(0, 2)
+              .join('') || 'SO';
+          return {
             ...prev,
             user: {
               ...prev.user,
               email: authUser.email,
-              name: prev.user.name || authUser.fullName || prev.user.name,
+              name: resolvedName,
+              avatarInitials: resolvedInitials,
             },
             shop: {
               ...prev.shop,
-              shopName: prev.shop.shopName || authUser.shopName || prev.shop.shopName,
+              shopName: resolvedShop,
             },
-          }));
-        }
+          };
+        });
         setSupabaseStatus((s) => ({ ...s, syncing: false, error: null }));
       }
       remoteHydratedRef.current = true;
@@ -334,7 +363,7 @@ export const DukaanProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     return () => {
       cancelled = true;
     };
-  }, [authChecked, activeStoreId]);
+  }, [authChecked, authUser?.id]);
 
   useEffect(() => {
     try {
@@ -342,11 +371,11 @@ export const DukaanProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     } catch {
       // ignore
     }
-    if (!isSupabaseConfigured || !remoteHydratedRef.current) return;
+    if (!isSupabaseConfigured || !authUser || !remoteHydratedRef.current) return;
     const timer = setTimeout(() => {
       setSupabaseStatus((s) => ({ ...s, syncing: true }));
       saveStoreToSupabase(state, activeStoreId, {
-        ownerId: authUser?.id ?? null,
+        ownerId: authUser.id,
         shopName: state.shop.shopName,
       }).then(({ ok, error }) => {
         setSupabaseStatus({
@@ -358,7 +387,7 @@ export const DukaanProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       });
     }, 600);
     return () => clearTimeout(timer);
-  }, [state, activeStoreId, authUser?.id]);
+  }, [state, activeStoreId, authUser]);
 
   const syncNow = async () => {
     if (!isSupabaseConfigured) return false;
@@ -376,9 +405,34 @@ export const DukaanProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     return res.ok;
   };
 
+  const loginLocal = (email: string, name?: string) => {
+    try {
+      localStorage.setItem(LOCAL_AUTH_KEY, '1');
+    } catch {
+      // ignore
+    }
+    setLocalSignedIn(true);
+    setState((prev) => ({
+      ...prev,
+      user: {
+        ...prev.user,
+        email: email.trim(),
+        ...(name ? { name: name.trim() } : {}),
+      },
+    }));
+  };
+
   const logout = async () => {
     await signOutFromSupabase();
+    try {
+      localStorage.removeItem(LOCAL_AUTH_KEY);
+      localStorage.removeItem(STORAGE_KEY);
+    } catch {
+      // ignore
+    }
+    setLocalSignedIn(false);
     setAuthUser(null);
+    setState(DEFAULT_STATE);
   };
 
   const kpis = useMemo(() => {
@@ -1327,6 +1381,9 @@ export const DukaanProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         supabaseStatus,
         syncNow,
         authUser,
+        authChecked,
+        isAuthenticated,
+        loginLocal,
         logout,
       }}
     >

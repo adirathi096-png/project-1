@@ -61,7 +61,7 @@ const SIDEBAR_ITEMS = [
 export const AppShell: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
-  const { user, shop, notifications, resetDemoData, authUser, logout } = useDukaan();
+  const { user, shop, notifications, resetDemoData, authUser, isAuthenticated, logout } = useDukaan();
   const { resolvedTheme, toggleTheme } = useTheme();
   const { showToast } = useToast();
 
@@ -376,7 +376,7 @@ export const AppShell: React.FC = () => {
                   >
                     <RotateCcw className="h-3.5 w-3.5" /> Clear Store Data
                   </button>
-                  {authUser ? (
+                  {isAuthenticated ? (
                     <button
                       type="button"
                       onClick={async () => {
@@ -387,7 +387,7 @@ export const AppShell: React.FC = () => {
                       }}
                       className="w-full flex items-center gap-2 rounded-lg px-3 py-2 text-red-600 dark:text-red-400 hover:bg-surface-secondary"
                     >
-                      <LogOut className="h-3.5 w-3.5" /> Sign Out ({authUser.email})
+                      <LogOut className="h-3.5 w-3.5" /> Logout ({authUser?.email || user.email})
                     </button>
                   ) : (
                     <Link
