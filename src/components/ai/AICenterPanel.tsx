@@ -4,6 +4,8 @@ import {
   Bot,
   Check,
   Copy,
+  GitFork,
+  MessageSquare,
   Mic,
   MicOff,
   PackageCheck,
@@ -17,6 +19,11 @@ import {
   VolumeX,
   X,
 } from 'lucide-react';
+import {
+  BranchingReasoningChatInput,
+  BranchingReasoningStatus,
+  ReasoningBranch,
+} from '@/components/ui/branching-reasoning-chat-input';
 import { useDukaan } from '@/context/DukaanContext';
 import { useToast } from '@/context/ToastContext';
 import { useSpeechAssistant } from '@/hooks/useSpeechAssistant';
@@ -81,6 +88,20 @@ export const AICenterPanel: React.FC<AICenterPanelProps> = ({
   const lastProductId = threadId && activeThread ? activeThread.lastProductId : localLastProdId;
 
   const [input, setInput] = useState('');
+  const [chatViewMode, setChatViewMode] = useState<'reasoning' | 'classic'>('reasoning');
+  const [reasoningState, setReasoningState] = useState<{
+    status: BranchingReasoningStatus;
+    prompt: string;
+    branches: ReasoningBranch[];
+    answer: string;
+    latestMessage?: ChatMessage;
+  }>({
+    status: 'idle',
+    prompt: '',
+    branches: [],
+    answer: '',
+  });
+  const reasoningTimersRef = useRef<number[]>([]);
   const [voiceLang, setVoiceLang] = useState<'hi-IN' | 'en-IN'>('hi-IN');
   const [voiceDraftOpen, setVoiceDraftOpen] = useState(false);
   const [isTyping, setIsTyping] = useState(false);
@@ -89,6 +110,12 @@ export const AICenterPanel: React.FC<AICenterPanelProps> = ({
   const [attachedFile, setAttachedFile] = useState<string | null>(null);
   const bottomRef = useRef<HTMLDivElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    return () => {
+      reasoningTimersRef.current.forEach((t) => window.clearTimeout(t));
+    };
+  }, []);
 
   // Sync Web Speech live transcript into editable draft input
   useEffect(() => {
@@ -129,6 +156,20 @@ export const AICenterPanel: React.FC<AICenterPanelProps> = ({
     }
   };
 
+  const clearReasoningTimers = () => {
+    reasoningTimersRef.current.forEach((t) => window.clearTimeout(t));
+    reasoningTimersRef.current = [];
+  };
+
+  const stopReasoning = () => {
+    clearReasoningTimers();
+    setReasoningState((prev) => ({
+      ...prev,
+      status: 'done',
+      answer: prev.answer || 'Stopped before completing the response.',
+    }));
+  };
+
   const runQuery = async (queryText: string) => {
     const clean = queryText.trim();
     if (!clean && !attachedFile) return;
@@ -145,31 +186,89 @@ export const AICenterPanel: React.FC<AICenterPanelProps> = ({
     setInput('');
     setAttachedFile(null);
     setVoiceDraftOpen(false);
+    clearReasoningTimers();
+
+    const baseBranches: ReasoningBranch[] = [
+      { id: 'intent', title: 'Intent & Hinglish Parser', note: 'Detecting language, SKUs & constraints.', score: 42 },
+      { id: 'engine', title: 'Store Analytics Engine', note: 'Computing sales, stock velocity & margins.', score: 56 },
+      { id: 'verify', title: 'Safety & Action Guard', note: 'Validating stock rules & preview schema.', score: 48 },
+    ];
+
+    setReasoningState({
+      status: 'branching',
+      prompt: finalPrompt,
+      branches: baseBranches,
+      answer: '',
+      latestMessage: undefined,
+    });
     setIsTyping(true);
 
-    // Subtle delay for natural UX, then execute deterministic/proxy AI service
-    await new Promise((r) => setTimeout(r, 280));
-
-    const result = await executeAIQuery(finalPrompt, {
-      products,
-      orders,
-      customers,
-      suppliers,
-      expenses,
-      shop,
-      aiPrefs,
-      totalRevenue: kpis.totalRevenue,
-      totalOrders: kpis.totalOrders,
-      netProfit: kpis.netProfit,
-      inventoryHealth: kpis.inventoryHealth,
-      lastProductId,
-      healthScore: analytics.healthScore,
-    });
+    // Execute real business intelligence query
+    const [result] = await Promise.all([
+      executeAIQuery(finalPrompt, {
+        products,
+        orders,
+        customers,
+        suppliers,
+        expenses,
+        shop,
+        aiPrefs,
+        totalRevenue: kpis.totalRevenue,
+        totalOrders: kpis.totalOrders,
+        netProfit: kpis.netProfit,
+        inventoryHealth: kpis.inventoryHealth,
+        lastProductId,
+        healthScore: analytics.healthScore,
+      }),
+      new Promise((r) => setTimeout(r, 320)),
+    ]);
 
     setIsTyping(false);
     setStreamedChars(0);
     setStreamingMsgId(result.message.id);
     pushMessage(result.message, result.lastProductId);
+
+    const chosenId = result.message.actionPreview
+      ? 'verify'
+      : result.message.dataTable || result.message.metrics
+      ? 'engine'
+      : 'intent';
+    const scoredBranches: ReasoningBranch[] = [
+      { id: 'intent', title: 'Intent & Hinglish Parser', note: 'Detecting language, SKUs & constraints.', score: chosenId === 'intent' ? 92 : 76, chosen: chosenId === 'intent' },
+      { id: 'engine', title: 'Store Analytics Engine', note: 'Computing sales, stock velocity & margins.', score: chosenId === 'engine' ? 95 : 83, chosen: chosenId === 'engine' },
+      { id: 'verify', title: 'Safety & Action Guard', note: 'Validating stock rules & preview schema.', score: chosenId === 'verify' ? 97 : 79, chosen: chosenId === 'verify' },
+    ];
+
+    setReasoningState((prev) => ({
+      ...prev,
+      status: 'choosing',
+      branches: scoredBranches,
+      latestMessage: result.message,
+    }));
+
+    const answerText = result.message.text;
+    const reduced = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduced) {
+      setReasoningState((prev) => ({
+        ...prev,
+        status: 'done',
+        answer: answerText,
+        latestMessage: result.message,
+      }));
+      return;
+    }
+
+    const totalSteps = 10;
+    for (let step = 1; step <= totalSteps; step += 1) {
+      const t = window.setTimeout(() => {
+        setReasoningState((prev) => ({
+          ...prev,
+          status: step === totalSteps ? 'done' : 'answering',
+          answer: answerText.slice(0, Math.ceil((answerText.length * step) / totalSteps)),
+        }));
+      }, 260 + step * 35);
+      reasoningTimersRef.current.push(t);
+    }
   };
 
   const handleRegenerate = () => {
@@ -179,6 +278,8 @@ export const AICenterPanel: React.FC<AICenterPanelProps> = ({
   };
 
   const handleClear = () => {
+    clearReasoningTimers();
+    setReasoningState({ status: 'idle', prompt: '', branches: [], answer: '' });
     if (threadId && activeThread) {
       clearChatThread(activeThread.id);
     } else {
@@ -213,20 +314,19 @@ export const AICenterPanel: React.FC<AICenterPanelProps> = ({
 
   const handleConfirmPreview = (preview: AIActionPreview) => {
     const res = confirmAIAction(threadId && activeThread ? activeThread.id : null, preview);
+    const updatedPreview: AIActionPreview = {
+      ...preview,
+      status: res.ok ? 'confirmed' : 'failed',
+      errorMessage: res.error,
+    };
+    setReasoningState((prev) =>
+      prev.latestMessage?.actionPreview?.id === preview.id
+        ? { ...prev, latestMessage: { ...prev.latestMessage, actionPreview: updatedPreview } }
+        : prev
+    );
     if (!threadId || !activeThread) {
       setLocalMessages((prev) =>
-        prev.map((m) =>
-          m.actionPreview?.id === preview.id
-            ? {
-                ...m,
-                actionPreview: {
-                  ...m.actionPreview,
-                  status: res.ok ? 'confirmed' : 'failed',
-                  errorMessage: res.error,
-                },
-              }
-            : m
-        )
+        prev.map((m) => (m.actionPreview?.id === preview.id ? { ...m, actionPreview: updatedPreview } : m))
       );
     }
     if (res.ok) {
@@ -244,6 +344,17 @@ export const AICenterPanel: React.FC<AICenterPanelProps> = ({
 
   const handleCancelPreview = (previewId: string) => {
     cancelAIAction(threadId && activeThread ? activeThread.id : null, previewId);
+    setReasoningState((prev) =>
+      prev.latestMessage?.actionPreview?.id === previewId && prev.latestMessage.actionPreview
+        ? {
+            ...prev,
+            latestMessage: {
+              ...prev.latestMessage,
+              actionPreview: { ...prev.latestMessage.actionPreview, status: 'cancelled' },
+            },
+          }
+        : prev
+    );
     if (!threadId || !activeThread) {
       setLocalMessages((prev) =>
         prev.map((m) =>
@@ -284,6 +395,42 @@ export const AICenterPanel: React.FC<AICenterPanelProps> = ({
         </div>
 
         <div className="flex items-center gap-1.5 shrink-0">
+          <div className="hidden sm:inline-flex rounded-lg border border-line bg-surface-main p-0.5 text-[11px]">
+            <button
+              type="button"
+              onClick={() => setChatViewMode('reasoning')}
+              className={cn(
+                'inline-flex items-center gap-1 rounded-md px-2 py-1 font-medium transition-colors',
+                chatViewMode === 'reasoning' ? 'bg-brand text-white' : 'text-ink-secondary hover:text-ink-primary'
+              )}
+            >
+              <GitFork className="h-3 w-3" /> Reasoning
+            </button>
+            <button
+              type="button"
+              onClick={() => setChatViewMode('classic')}
+              className={cn(
+                'inline-flex items-center gap-1 rounded-md px-2 py-1 font-medium transition-colors',
+                chatViewMode === 'classic' ? 'bg-brand text-white' : 'text-ink-secondary hover:text-ink-primary'
+              )}
+            >
+              <MessageSquare className="h-3 w-3" /> Thread
+            </button>
+          </div>
+          <button
+            type="button"
+            onClick={handleVoiceToggle}
+            title={speech.speechSupported ? 'Voice input (Web Speech API)' : 'Voice transcript fallback'}
+            aria-label="Voice input"
+            className={cn(
+              'h-8 w-8 rounded-lg border flex items-center justify-center',
+              speech.isListening
+                ? 'border-red-500 bg-red-50 text-red-600 dark:bg-red-950/50 dark:text-red-400'
+                : 'border-line bg-surface-card text-ink-secondary hover:text-ink-primary'
+            )}
+          >
+            {speech.isListening ? <MicOff className="h-3.5 w-3.5" /> : <Mic className="h-3.5 w-3.5" />}
+          </button>
           <button
             type="button"
             onClick={handleRegenerate}
@@ -310,6 +457,167 @@ export const AICenterPanel: React.FC<AICenterPanelProps> = ({
         </div>
       </div>
 
+      {chatViewMode === 'reasoning' ? (
+        <div className="flex-1 min-h-0 flex flex-col p-3 bg-surface-main/50 gap-2">
+          <div className="flex-1 min-h-0">
+            <BranchingReasoningChatInput
+              status={reasoningState.status}
+              prompt={reasoningState.prompt}
+              branches={reasoningState.branches}
+              answer={reasoningState.answer}
+              value={input}
+              onValueChange={setInput}
+              onSubmit={runQuery}
+              onStop={stopReasoning}
+              placeholder="Ask in Hindi, Hinglish, or English (e.g. Aaj kitni sale hui?)"
+              className="rounded-2xl border-line shadow-subtle"
+              extraContent={
+                reasoningState.status === 'done' && reasoningState.latestMessage ? (
+                  <div className="space-y-2.5 pt-1">
+                    {reasoningState.latestMessage.metrics && reasoningState.latestMessage.metrics.length > 0 && (
+                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                        {reasoningState.latestMessage.metrics.map((m) => (
+                          <div key={m.label} className="rounded-xl border border-line bg-surface-secondary/60 px-3 py-2">
+                            <p className="text-[11px] text-ink-secondary truncate">{m.label}</p>
+                            <p className="text-sm font-bold text-ink-primary mt-0.5">{m.value}</p>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                    {reasoningState.latestMessage.dataTable && (
+                      <div className="overflow-x-auto rounded-xl border border-line bg-surface-main">
+                        <table className="w-full text-left text-xs">
+                          <thead className="border-b border-line bg-surface-secondary/60 text-ink-secondary">
+                            <tr>
+                              {reasoningState.latestMessage.dataTable.headers.map((h) => (
+                                <th key={h} className="px-3 py-2 font-semibold">{h}</th>
+                              ))}
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-line">
+                            {reasoningState.latestMessage.dataTable.rows.map((row, rIdx) => (
+                              <tr key={rIdx}>
+                                {row.map((cell, cIdx) => (
+                                  <td key={cIdx} className="px-3 py-2 text-ink-primary">{cell}</td>
+                                ))}
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                    {reasoningState.latestMessage.actionPreview && (
+                      <div className="rounded-xl border border-brand/30 bg-brand-light/40 p-3 space-y-2">
+                        <div className="flex items-center justify-between gap-2 flex-wrap">
+                          <span className="text-xs font-semibold text-ink-primary flex items-center gap-1.5">
+                            <PackageCheck className="h-4 w-4 text-brand" />
+                            {reasoningState.latestMessage.actionPreview.title}
+                          </span>
+                          <Badge
+                            variant={
+                              reasoningState.latestMessage.actionPreview.status === 'confirmed'
+                                ? 'success'
+                                : reasoningState.latestMessage.actionPreview.status === 'failed'
+                                ? 'error'
+                                : reasoningState.latestMessage.actionPreview.status === 'cancelled'
+                                ? 'neutral'
+                                : 'warning'
+                            }
+                          >
+                            {reasoningState.latestMessage.actionPreview.status === 'pending'
+                              ? 'Awaiting Confirmation'
+                              : reasoningState.latestMessage.actionPreview.status === 'confirmed'
+                              ? 'Executed'
+                              : reasoningState.latestMessage.actionPreview.status === 'failed'
+                              ? 'Failed'
+                              : 'Cancelled'}
+                          </Badge>
+                        </div>
+                        <p className="text-xs text-ink-primary font-medium">{reasoningState.latestMessage.actionPreview.summary}</p>
+                        {reasoningState.latestMessage.actionPreview.status === 'pending' && (
+                          <div className="flex items-center gap-2">
+                            <Button
+                              size="xs"
+                              variant="primary"
+                              onClick={() => handleConfirmPreview(reasoningState.latestMessage!.actionPreview!)}
+                              icon={<Check className="h-3.5 w-3.5" />}
+                            >
+                              Confirm Action
+                            </Button>
+                            <Button
+                              size="xs"
+                              variant="outline"
+                              onClick={() => handleCancelPreview(reasoningState.latestMessage!.actionPreview!.id)}
+                              icon={<X className="h-3.5 w-3.5" />}
+                            >
+                              Cancel
+                            </Button>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                    <div className="flex flex-wrap items-center gap-2 text-[11px] text-ink-secondary">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          navigator.clipboard?.writeText(reasoningState.latestMessage!.text);
+                          showToast('Response copied', { type: 'success' });
+                        }}
+                        className="inline-flex items-center gap-1 hover:text-ink-primary"
+                      >
+                        <Copy className="h-3 w-3" /> Copy
+                      </button>
+                      {speech.ttsSupported && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            speech.isSpeaking
+                              ? speech.stopSpeaking()
+                              : speech.speakText(
+                                  reasoningState.latestMessage!.text,
+                                  /[\u0900-\u097F]/.test(reasoningState.latestMessage!.text) ? 'hi-IN' : 'en-IN'
+                                )
+                          }
+                          className="inline-flex items-center gap-1 hover:text-ink-primary"
+                        >
+                          {speech.isSpeaking ? <VolumeX className="h-3 w-3 text-brand" /> : <Volume2 className="h-3 w-3" />}
+                          {speech.isSpeaking ? 'Stop Audio' : 'Read Aloud'}
+                        </button>
+                      )}
+                      {reasoningState.latestMessage.followUps?.map((f) => (
+                        <button
+                          key={f}
+                          type="button"
+                          onClick={() => runQuery(f)}
+                          className="rounded-full border border-brand/30 bg-brand-light/40 px-2.5 py-0.5 text-[11px] font-medium text-brand hover:bg-brand-light"
+                        >
+                          ↳ {f}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ) : undefined
+              }
+            />
+          </div>
+
+          <div className="overflow-x-auto pt-1">
+            <div className="flex items-center gap-1.5 w-max">
+              {SUGGESTED_PROMPTS.map((prompt) => (
+                <button
+                  key={prompt}
+                  type="button"
+                  onClick={() => runQuery(prompt)}
+                  className="rounded-full border border-line bg-surface-card px-2.5 py-1 text-[11px] font-medium text-ink-primary hover:border-brand hover:text-brand transition-colors whitespace-nowrap"
+                >
+                  {prompt}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      ) : (
+        <>
       {/* Messages */}
       <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-surface-main/50">
         {messages.map((msg) => {
@@ -648,6 +956,8 @@ export const AICenterPanel: React.FC<AICenterPanelProps> = ({
           </Button>
         </form>
       </div>
+        </>
+      )}
     </div>
   );
 };
