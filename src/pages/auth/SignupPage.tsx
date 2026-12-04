@@ -126,6 +126,17 @@ export const SignupPage: React.FC = () => {
       subtitle="Start managing inventory, billing, and AI insights in minutes."
     >
       <form onSubmit={handleSubmit} className="space-y-3.5">
+        <div
+          className={`rounded-control border px-3 py-2 text-[11px] font-medium ${
+            isSupabaseConfigured
+              ? 'border-emerald-300 bg-emerald-50/70 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300'
+              : 'border-amber-300 bg-amber-50/80 text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-300'
+          }`}
+        >
+          {isSupabaseConfigured
+            ? 'Supabase Connected — New account & store details will be saved to Supabase.'
+            : 'Local Mode — Add VITE_SUPABASE_URL & VITE_SUPABASE_ANON_KEY in Vercel/env and redeploy to save accounts in Supabase.'}
+        </div>
         {error && (
           <div className="rounded-control border border-red-300 bg-red-50 dark:bg-red-950/40 dark:border-red-800 px-3 py-2 text-xs text-red-700 dark:text-red-300">
             {error}

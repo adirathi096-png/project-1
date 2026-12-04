@@ -6,16 +6,23 @@ import { createClient, SupabaseClient, User } from '@supabase/supabase-js';
  * Option A (Recommended): Add VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in your `.env` file.
  * Option B: Paste your Supabase Project URL and public Anon Key directly in the constants below.
  */
+const fallbackUrl = typeof __FALLBACK_SUPABASE_URL__ !== 'undefined' ? __FALLBACK_SUPABASE_URL__ : '';
+const fallbackKey = typeof __FALLBACK_SUPABASE_ANON_KEY__ !== 'undefined' ? __FALLBACK_SUPABASE_ANON_KEY__ : '';
+
 export const SUPABASE_URL: string = (
   import.meta.env.VITE_SUPABASE_URL ||
   import.meta.env.NEXT_PUBLIC_SUPABASE_URL ||
+  fallbackUrl ||
   ''
-).trim();
+)
+  .trim()
+  .replace(/\/+$/, '');
 export const SUPABASE_ANON_KEY: string = (
   import.meta.env.VITE_SUPABASE_ANON_KEY ||
   import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY ||
   import.meta.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
   import.meta.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
+  fallbackKey ||
   ''
 ).trim();
 export const SUPABASE_STORE_ID: string = import.meta.env.VITE_SUPABASE_STORE_ID?.trim() || 'default-store';
