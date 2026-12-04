@@ -1,4 +1,5 @@
-import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { isSupabaseConfigured, loadStoreFromSupabase, saveStoreToSupabase } from '@/lib/supabaseClient';
 import {
   AIActionPreview,
   AIPreferences,
@@ -198,6 +199,13 @@ interface DukaanContextValue extends DukaanState {
   updateNotifPrefs: (patch: Partial<NotificationSettings>) => void;
   completeOnboarding: () => void;
   resetDemoData: () => void;
+  supabaseStatus: {
+    configured: boolean;
+    syncing: boolean;
+    lastSyncedAt: string | null;
+    error: string | null;
+  };
+  syncNow: () => Promise<boolean>;
 }
 
 const DukaanContext = createContext<DukaanContextValue | undefined>(undefined);
@@ -221,13 +229,84 @@ export const DukaanProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     return DEFAULT_STATE;
   });
 
+  const [supabaseStatus, setSupabaseStatus] = useState<{
+    configured: boolean;
+    syncing: boolean;
+    lastSyncedAt: string | null;
+    error: string | null;
+  }>({
+    configured: isSupabaseConfigured,
+    syncing: false,
+    lastSyncedAt: null,
+    error: null,
+  });
+
+  const remoteHydratedRef = useRef(!isSupabaseConfigured);
+
+  // Hydrate from Supabase on startup if configured
+  useEffect(() => {
+    if (!isSupabaseConfigured) return;
+    let cancelled = false;
+    setSupabaseStatus((s) => ({ ...s, syncing: true, error: null }));
+    loadStoreFromSupabase<Partial<DukaanState>>().then(({ data, error }) => {
+      if (cancelled) return;
+      if (error) {
+        setSupabaseStatus((s) => ({ ...s, syncing: false, error }));
+      } else if (data && typeof data === 'object') {
+        setState((prev) => ({
+          ...prev,
+          ...data,
+          aiPrefs: { ...INITIAL_AI_PREFS, ...(data.aiPrefs || {}) },
+        }));
+        setSupabaseStatus({
+          configured: true,
+          syncing: false,
+          lastSyncedAt: new Date().toLocaleTimeString('en-IN'),
+          error: null,
+        });
+      } else {
+        setSupabaseStatus((s) => ({ ...s, syncing: false, error: null }));
+      }
+      remoteHydratedRef.current = true;
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   useEffect(() => {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     } catch {
       // ignore
     }
+    if (!isSupabaseConfigured || !remoteHydratedRef.current) return;
+    const timer = setTimeout(() => {
+      setSupabaseStatus((s) => ({ ...s, syncing: true }));
+      saveStoreToSupabase(state).then(({ ok, error }) => {
+        setSupabaseStatus({
+          configured: true,
+          syncing: false,
+          lastSyncedAt: ok ? new Date().toLocaleTimeString('en-IN') : null,
+          error,
+        });
+      });
+    }, 600);
+    return () => clearTimeout(timer);
   }, [state]);
+
+  const syncNow = async () => {
+    if (!isSupabaseConfigured) return false;
+    setSupabaseStatus((s) => ({ ...s, syncing: true, error: null }));
+    const res = await saveStoreToSupabase(state);
+    setSupabaseStatus({
+      configured: true,
+      syncing: false,
+      lastSyncedAt: res.ok ? new Date().toLocaleTimeString('en-IN') : null,
+      error: res.error,
+    });
+    return res.ok;
+  };
 
   const kpis = useMemo(() => {
     const activeProducts = state.products.filter((p) => !p.archived);
@@ -1147,6 +1226,8 @@ export const DukaanProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         updateNotifPrefs,
         completeOnboarding,
         resetDemoData,
+        supabaseStatus,
+        syncNow,
       }}
     >
       {children}

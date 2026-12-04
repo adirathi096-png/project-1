@@ -1,12 +1,12 @@
 import React, { useState } from 'react';
-import { KeyRound, Laptop, RotateCcw, ShieldCheck } from 'lucide-react';
+import { Cloud, KeyRound, Laptop, RefreshCw, RotateCcw, ShieldCheck } from 'lucide-react';
 import { Badge, Button, Card, Input } from '@/components/ui/Primitives';
 import { useDukaan } from '@/context/DukaanContext';
 import { useToast } from '@/context/ToastContext';
 import { SettingsLayout } from './SettingsNav';
 
 export const SecurityPrivacyPage: React.FC = () => {
-  const { resetDemoData } = useDukaan();
+  const { resetDemoData, supabaseStatus, syncNow } = useDukaan();
   const { showToast } = useToast();
   const [currPass, setCurrPass] = useState('');
   const [newPass, setNewPass] = useState('');
@@ -67,14 +67,56 @@ export const SecurityPrivacyPage: React.FC = () => {
         </Card>
 
         <Card padding="lg" className="space-y-4">
+          <div className="flex items-center justify-between flex-wrap gap-3">
+            <div>
+              <h2 className="text-base font-semibold text-ink-primary flex items-center gap-2">
+                <Cloud className="h-4 w-4 text-brand" />
+                Supabase Cloud Sync
+              </h2>
+              <p className="text-xs text-ink-secondary mt-0.5">
+                {supabaseStatus.configured
+                  ? `Connected • ${supabaseStatus.lastSyncedAt ? `Last synced at ${supabaseStatus.lastSyncedAt}` : 'Ready to sync'}`
+                  : 'Add VITE_SUPABASE_URL & VITE_SUPABASE_ANON_KEY in .env (or src/lib/supabaseClient.ts) and run supabase/schema.sql.'}
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              <Badge variant={supabaseStatus.configured ? 'success' : 'neutral'}>
+                {supabaseStatus.configured ? 'Configured' : 'Local Only'}
+              </Badge>
+              {supabaseStatus.configured && (
+                <Button
+                  size="xs"
+                  variant="outline"
+                  disabled={supabaseStatus.syncing}
+                  onClick={async () => {
+                    const ok = await syncNow();
+                    showToast(ok ? 'Synced store data to Supabase!' : 'Supabase sync failed', {
+                      type: ok ? 'success' : 'error',
+                    });
+                  }}
+                  icon={<RefreshCw className={`h-3.5 w-3.5 ${supabaseStatus.syncing ? 'animate-spin' : ''}`} />}
+                >
+                  {supabaseStatus.syncing ? 'Syncing...' : 'Sync Now'}
+                </Button>
+              )}
+            </div>
+          </div>
+          {supabaseStatus.error && (
+            <p className="text-xs text-red-600 dark:text-red-400">
+              Supabase Error: {supabaseStatus.error}
+            </p>
+          )}
+        </Card>
+
+        <Card padding="lg" className="space-y-4">
           <div className="flex items-center justify-between">
             <div>
               <h2 className="text-base font-semibold text-ink-primary flex items-center gap-2">
                 <ShieldCheck className="h-4 w-4 text-brand" />
-                Privacy & Demo Storage
+                Privacy & Store Data Storage
               </h2>
               <p className="text-xs text-ink-secondary mt-0.5">
-                All prototype changes are stored locally in your browser. No external servers are called.
+                Store data is saved in your browser locally and optionally synced to your Supabase project.
               </p>
             </div>
             <Button
@@ -82,11 +124,11 @@ export const SecurityPrivacyPage: React.FC = () => {
               size="sm"
               onClick={() => {
                 resetDemoData();
-                showToast('Demo state restored to clean defaults', { type: 'success' });
+                showToast('All store data cleared', { type: 'success' });
               }}
               icon={<RotateCcw className="h-3.5 w-3.5" />}
             >
-              Reset Demo Data
+              Clear Store Data
             </Button>
           </div>
           <label className="flex items-center gap-2.5 text-sm text-ink-primary cursor-pointer">
