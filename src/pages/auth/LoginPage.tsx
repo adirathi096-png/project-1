@@ -1,0 +1,103 @@
+import React, { useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { Eye, EyeOff, LogIn } from 'lucide-react';
+import { AuthLayout } from '@/components/layout/AuthLayout';
+import { Button, Input } from '@/components/ui/Primitives';
+import { useToast } from '@/context/ToastContext';
+
+export const LoginPage: React.FC = () => {
+  const navigate = useNavigate();
+  const { showToast } = useToast();
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [showPass, setShowPass] = useState(false);
+  const [remember, setRemember] = useState(true);
+  const [error, setError] = useState('');
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!email.includes('@') || password.length < 4) {
+      setError('Please enter a valid email and password (min 4 characters).');
+      return;
+    }
+    setError('');
+    showToast('Welcome back!', {
+      type: 'success',
+      description: 'Signed in to your DukaanOS AI workspace.',
+    });
+    navigate('/app');
+  };
+
+  return (
+    <AuthLayout
+      title="Welcome back"
+      subtitle="Sign in to your DukaanOS AI workspace."
+    >
+      <form onSubmit={handleSubmit} className="space-y-4">
+        {error && (
+          <div className="rounded-control border border-red-300 bg-red-50 dark:bg-red-950/40 dark:border-red-800 px-3 py-2 text-xs text-red-700 dark:text-red-300">
+            {error}
+          </div>
+        )}
+
+        <Input
+          label="Email Address"
+          type="email"
+          required
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          placeholder="you@shopname.in"
+        />
+
+        <div className="space-y-1.5">
+          <label htmlFor="login-password" className="block text-xs font-medium text-ink-primary">
+            Password <span className="text-red-500">*</span>
+          </label>
+          <div className="relative">
+            <input
+              id="login-password"
+              type={showPass ? 'text' : 'password'}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              className="w-full h-10 rounded-control border border-line bg-surface-main pl-3 pr-10 text-sm text-ink-primary focus:outline-none focus:border-brand focus:ring-2 focus:ring-brand/20"
+            />
+            <button
+              type="button"
+              onClick={() => setShowPass((v) => !v)}
+              aria-label={showPass ? 'Hide password' : 'Show password'}
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-ink-secondary hover:text-ink-primary p-1"
+            >
+              {showPass ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+            </button>
+          </div>
+        </div>
+
+        <div className="flex items-center justify-between text-xs">
+          <label className="inline-flex items-center gap-2 cursor-pointer text-ink-secondary">
+            <input
+              type="checkbox"
+              checked={remember}
+              onChange={(e) => setRemember(e.target.checked)}
+              className="rounded border-line text-brand focus:ring-brand"
+            />
+            Remember me on this device
+          </label>
+          <Link to="/forgot-password" className="font-medium text-brand hover:underline">
+            Forgot password?
+          </Link>
+        </div>
+
+        <Button type="submit" size="lg" className="w-full" icon={<LogIn className="h-4 w-4" />}>
+          Login to Workspace
+        </Button>
+
+        <p className="text-center text-xs text-ink-secondary pt-2">
+          Don’t have a shop account?{' '}
+          <Link to="/signup" className="font-semibold text-brand hover:underline">
+            Create free account
+          </Link>
+        </p>
+      </form>
+    </AuthLayout>
+  );
+};
