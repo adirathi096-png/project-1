@@ -94,7 +94,9 @@ export const DashboardPage: React.FC = () => {
             </Badge>
           </div>
           <p className="text-sm text-ink-secondary mt-1">
-            Daily AI Summary: {formatINR(salesAnalysis.todaysRevenue)} today • {highRiskPredictions.length} stock risk alerts • {profitIntel.profitMarginPct}% net margin.
+            {kpis.totalOrders > 0 || products.length > 0
+              ? `Daily AI Summary: ${formatINR(salesAnalysis.todaysRevenue)} today • ${highRiskPredictions.length} stock risk alerts • ${profitIntel.profitMarginPct}% net margin.`
+              : 'Your store is clean and ready — add your first products or record a sale to see live insights.'}
           </p>
         </div>
 

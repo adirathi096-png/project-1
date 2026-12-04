@@ -85,7 +85,8 @@ interface DukaanState {
   onboardingCompleted: boolean;
 }
 
-const STORAGE_KEY = 'dukaanos_user_state_v3';
+const STORAGE_KEY = 'dukaanos_store_v4';
+const LEGACY_KEYS = ['dukaanos_demo_state_v1', 'dukaanos_demo_state_v2', 'dukaanos_user_state_v3'];
 
 const DEFAULT_STATE: DukaanState = {
   products: INITIAL_PRODUCTS,
@@ -204,6 +205,7 @@ const DukaanContext = createContext<DukaanContextValue | undefined>(undefined);
 export const DukaanProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [state, setState] = useState<DukaanState>(() => {
     try {
+      LEGACY_KEYS.forEach((k) => localStorage.removeItem(k));
       const raw = localStorage.getItem(STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
