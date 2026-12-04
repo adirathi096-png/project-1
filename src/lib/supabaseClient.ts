@@ -6,8 +6,18 @@ import { createClient, SupabaseClient } from '@supabase/supabase-js';
  * Option A (Recommended): Add VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in your `.env` file.
  * Option B: Paste your Supabase Project URL and public Anon Key directly in the two constants below.
  */
-export const SUPABASE_URL: string = import.meta.env.VITE_SUPABASE_URL?.trim() || '';
-export const SUPABASE_ANON_KEY: string = import.meta.env.VITE_SUPABASE_ANON_KEY?.trim() || '';
+export const SUPABASE_URL: string = (
+  import.meta.env.VITE_SUPABASE_URL ||
+  import.meta.env.NEXT_PUBLIC_SUPABASE_URL ||
+  ''
+).trim();
+export const SUPABASE_ANON_KEY: string = (
+  import.meta.env.VITE_SUPABASE_ANON_KEY ||
+  import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY ||
+  import.meta.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
+  import.meta.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
+  ''
+).trim();
 export const SUPABASE_STORE_ID: string = import.meta.env.VITE_SUPABASE_STORE_ID?.trim() || 'default-store';
 
 export const isSupabaseConfigured: boolean =
